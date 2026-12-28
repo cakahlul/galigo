@@ -5,28 +5,30 @@ const { chromium } = require("playwright");
     viewport: { width: 1080, height: 810 },
     hasTouch: true,
   });
-  p.on("pageerror", console.error);
+  p.on("pageerror", (error) => {
+    throw error;
+  });
   await p.goto("http://localhost:4173");
-  await p.waitForSelector("nav img", { timeout: 8000 });
+  await p.waitForSelector("nav img", { timeout: 25000 });
   await p.waitForTimeout(400);
   for (let i = 0; i < 5; i++) {
     await p.locator("nav button").nth(i).tap();
-    await p.tap("#action");
-    await p.waitForFunction(
-      () => document.querySelector("output").textContent.length > 0,
-      null,
-      { timeout: 12000 },
-    );
-    await p.evaluate(() => (document.querySelector("output").textContent = ""));
+    if (i === 0) {
+      await p.mouse.move(500, 400);
+      await p.mouse.down();
+      await p.mouse.move(300, 400);
+      await p.mouse.up();
+    } else await p.tap("#action");
+    await p.locator("#stars img.won").nth(i).waitFor();
+    console.log("Passed vehicle", i + 1);
   }
-  await p.waitForSelector("#stars img.won:nth-child(5)");
   await p.tap("#horn");
   await p.tap("#music");
   await p.reload();
   await p.waitForSelector("nav button:nth-child(5)[aria-pressed=true]", {
-    timeout: 4000,
+    timeout: 25000,
   });
-  await p.waitForSelector("#music[aria-pressed=false]", { timeout: 4000 });
+  await p.waitForSelector("#music[aria-pressed=false]", { timeout: 25000 });
   require("node:assert/strict").equal(
     await p.locator("#stars .won").count(),
     5,

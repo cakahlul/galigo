@@ -12,17 +12,17 @@ Pick a vehicle and tap the scene or green button. Drag to control how quickly th
 
 | Vehicle | Action |
 | --- | --- |
-| Ekskavator | Scoop sand |
+| Ekskavator | Scoop and release loose stones |
 | Truk jungkit | Tip the bed and watch rocks tumble |
 | Derek | Hoist a swinging load |
 | Bulldozer | Push through a brick wall |
-| Truk air | Spray the sand pile |
+| Truk air | Knock over blocks with a water jet |
 
 Music and sound have separate switches. Stars, vehicle choice and audio settings stay in this browser. Speech uses the device's Indonesian voice when available. No account or paid audio service required.
 
 ## Under the hood
 
-Three.js renders the yard with WebGL 2. Cannon-es steps the truck cargo and brick wall at 60 Hz, independently of frame rate. The moving bed and blade drive collisions. Other machinery uses animated joints. The camera follows the action with damping and reacts to impacts. Reduced motion disables camera movement and star bursts.
+Three.js renders the yard with WebGL 2. Cannon-es simulates all five activities at 60 Hz. The excavator bucket, truck bed and blade push rigid bodies. A distance constraint suspends the crane load. The hose fires a stream of small collision particles. Machine joints follow guided paths so one finger can operate them. The camera follows the action with damping and reacts to impacts. Reduced motion disables camera movement and star bursts.
 
 ## Run and deploy
 

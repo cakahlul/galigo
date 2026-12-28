@@ -1,4 +1,5 @@
-import { simulation, stroke, duration } from "./physics.js";
+import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { excavator, simulation, stroke, duration } from "./physics.js";
 import "@fontsource/lilita-one/latin.css";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import * as T from "three";
@@ -10,6 +11,11 @@ renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = T.PCFShadowMap;
 const scene = new T.Scene(),
   camera = new T.PerspectiveCamera(36, 1, 0.1, 90);
+const pmrem = new T.PMREMGenerator(renderer);
+const studio = new RoomEnvironment();
+const reflections = pmrem.fromScene(studio, 0.04).texture;
+studio.dispose();
+pmrem.dispose();
 const sun = new T.DirectionalLight(0xffefd9, 2.4);
 sun.position.set(6, 11, 5);
 sun.castShadow = true;
@@ -21,7 +27,7 @@ Object.assign(sun.shadow.camera, {
 });
 sun.shadow.mapSize.set(1024, 1024);
 sun.shadow.normalBias = 0.025;
-scene.add(sun, new T.HemisphereLight(0xfffaff, 0xffd6bb, 1.85));
+scene.add(sun, new T.HemisphereLight(0xfffaff, 0xffd6bb, 1.75));
 const yellow = 0xffb006,
   black = 0x222839,
   steel = 0x677588,
@@ -45,7 +51,12 @@ function mesh(p, g, c, x, y, z) {
       c,
       new T.MeshStandardMaterial({
         color: c,
-        roughness: c === glass ? 0.19 : 0.68,
+        envMap: c === steel || c === glass || c === yellow ? reflections : null,
+        envMapIntensity: 0.35,
+        roughness:
+          c === glass ? 0.11 : c === steel ? 0.25 : c === yellow ? 0.32 : 0.74,
+        metalness:
+          c === steel ? 0.78 : c === glass ? 0.52 : c === yellow ? 0.24 : 0,
       }),
     );
   const a = put(p, new T.Mesh(g, mats.get(c)), x, y, z);
@@ -150,6 +161,37 @@ for (let i = 0; i < 5; i++) {
     );
     box(base, white, 1.88, 1.47, s * 0.74, 0.07, 0.23, 0.39, 0.04);
   }
+  // Recessed grille, running lights, grab rail and safety markings.
+  for (let k = 0; k < 4; k++)
+    box(base, black, 1.888, 1.29 + k * 0.095, 0, 0.04, 0.055, 0.89);
+  for (const side of [-1, 1]) {
+    box(cab, black, 0.62, 1.22, side * (depth / 2 + 0.14), 0.09, 0.08, 0.34);
+    box(
+      cab,
+      steel,
+      0.62,
+      1.14,
+      side * (depth / 2 + 0.32),
+      0.14,
+      0.34,
+      0.11,
+      0.045,
+    );
+    box(cab, black, -0.19, 0.32, side * (depth / 2 + 0.05), 0.24, 0.05, 0.055);
+    box(base, black, -1.14, 1.43, side * 1.054, 1.14, 0.22, 0.024);
+    for (let k = 0; k < 5; k++)
+      box(
+        base,
+        yellow,
+        -1.55 + k * 0.205,
+        1.43,
+        side * 1.072,
+        0.09,
+        0.225,
+        0.02,
+      ).rotation.z = -0.42;
+    box(cab, white, 0.78, 1.6, side * 0.36, 0.07, 0.105, 0.21);
+  }
   box(cab, color, 0, 1.59, 0, 1.56, 0.19, depth + 0.2, 0.08);
   cyl(cab, black, -0.32, 1.72, 0.25, 0.18, 0.1);
   cyl(cab, 0xff6810, -0.32, 1.87, 0.25, 0.137, 0.22);
@@ -179,12 +221,14 @@ for (let i = 0; i < 5; i++) {
         bar(scoop, black, -0.12, -0.31, -0.82, -0.72, s * 0.56, 0.45, 0.13);
       for (let j = -2; j <= 2; j++)
         box(scoop, steel, -1.17, -0.85, j * 0.26, 0.34, 0.16, 0.16);
-      rigs[i].load = oval(scoop, sand, -0.57, -0.61, 0, 0.56, 0.37, 0.52);
-      rigs[i].load.visible = false;
+      rigs[i].scoop = scoop;
     } else {
       cyl(arm, black, 0, -1, 0, 0.04, 2);
       box(arm, yellow, 0, -2, 0, 0.44, 0.4, 0.44);
-      box(arm, red, 0, -2.6, 0, 1, 0.84, 1);
+      const crate = group(target, 2.13, 1.14, -0.44);
+      box(crate, red, 0, 0, 0, 1, 0.84, 1, 0.06);
+      for (const x of [-0.31, 0.31])
+        box(crate, steel, x, 0, 0, 0.07, 0.86, 1.02);
     }
     for (const [p, x, y] of [
       [arm, 0, 0],
@@ -361,21 +405,15 @@ for (const [material, parts] of batches) {
 }
 batches.clear();
 const rock = new T.DodecahedronGeometry();
-function pile(p, x) {
-  for (let k = 0; k < 40; k++) {
-    const a = k * 2.4,
-      r = Math.sqrt(k / 40) * 1.44;
-    mesh(
-      p,
-      rock,
-      [0xcb7627, 0xe68a2c, 0xf4a434][k % 3],
-      x + Math.cos(a) * r,
-      1.03 - r * 0.73,
-      Math.sin(a) * r * 0.78,
-    ).scale.setScalar(0.38 + rand() * 0.18);
-  }
-}
-pile(rigs[0].target, 2.45);
+for (let j = 0; j < 38; j++)
+  mesh(
+    rigs[0].target,
+    rock,
+    [sand, 0xc97933, 0xffb650][j % 3],
+    0,
+    0,
+    0,
+  ).scale.setScalar(0.233);
 for (let j = 0; j < 24; j++) {
   const stone = mesh(
     rigs[1].target,
@@ -387,18 +425,6 @@ for (let j = 0; j < 24; j++) {
   );
   stone.scale.setScalar(0.239);
 }
-for (let j = 0; j < 2; j++)
-  box(
-    rigs[2].target,
-    [yellow, 0x36ba6a][j],
-    0.52,
-    0.43 + j * 0.86,
-    -0.44,
-    1,
-    0.85,
-    1,
-    0.06,
-  );
 for (let j = 0; j < 12; j++)
   box(
     rigs[3].target,
@@ -411,10 +437,20 @@ for (let j = 0; j < 12; j++)
     0.97,
     0.05,
   );
-pile(rigs[4].target, 2.6);
-const drops = Array.from({ length: 34 }, () =>
-  oval(scene, 0x37baff, 0, 0, 0, 0.09, 0.09, 0.09),
-);
+for (let j = 0; j < 9; j++)
+  box(
+    rigs[4].target,
+    [red, yellow, 0x34ad69][Math.floor(j / 3)],
+    0,
+    0,
+    0,
+    0.58,
+    0.62,
+    0.68,
+    0.06,
+  );
+for (let j = 0; j < 36; j++)
+  oval(rigs[4].target, 0x219fff, 0, 0, 0, 0.11, 0.11, 0.11);
 const options = { stars: 0, vehicle: 0, music: true, sound: true };
 try {
   Object.assign(options, JSON.parse(localStorage.galigo));
@@ -583,13 +619,14 @@ function impact(speed) {
 }
 function draw(t = 0) {
   const i = options.vehicle,
-    { root, tool, target, arm, load } = rig;
+    { root, tool, target, arm, scoop } = rig;
   const elapsed = (Math.max(0, t - progress) * duration) / 1000;
-  if (i === 1 || i === 3) {
+  {
     if (!sim || t < progress) sim = simulation(i, impact);
     sim.advance(t);
     sim.bodies.forEach((body, j) => {
       const obj = target.children[j];
+      obj.visible = body.position.y > 0;
       obj.position.copy(body.position);
       obj.quaternion.copy(body.quaternion);
     });
@@ -605,34 +642,21 @@ function draw(t = 0) {
     camera.position.y += Math.sin(t * 220) * shake;
     camera.position.z -= motion * 0.57;
   }
-  const lift = Math.sin(Math.PI * t) ** 2,
-    reach = Math.sin(Math.PI * Math.min(1, t * 1.7));
-  root.position.y = 0.047 * Math.sin(12 * t);
   if (i === 0) {
-    tool.rotation.z =
-      -0.29 * reach + 0.28 * Math.max(0, Math.sin((t - 0.52) * 7));
-    arm.rotation.z = -0.43 * lift;
-    load.visible = t > 0.28 && t < 0.84;
-    target.scale.y = 1 - 0.48 * lift;
-  } else if (i === 1) {
-    tool.rotation.z = 0.94 * motion;
-  } else if (i === 2) {
-    tool.rotation.z = 0.58 * motion;
-    const swing = 0.18 * Math.sin(4 * Math.PI * t) * lift;
-    arm.rotation.z = -tool.rotation.z + swing;
-    arm.scale.y = 1 - 0.125 * motion + 0.245 * Math.pow(motion, 14);
-  } else if (i === 3) {
-    root.position.x = -2 + 2.55 * motion;
-  } else target.scale.y = 1 - 0.96 * lift;
-  drops.forEach((d, j) => {
-    d.visible = i === 4 && t > 0 && t < 1;
-    const f = (4 * t + j / 34) % 1;
-    d.position.set(
-      0.78 + f * 2.4,
-      2.46 + f * 1.8 - f * f * 4.2,
-      Math.sin(j * 7) * f,
-    );
-  });
+    const pose = excavator(t);
+    tool.rotation.z = pose.boom;
+    arm.rotation.z = pose.stick;
+    scoop.rotation.z = pose.curl - pose.boom - pose.stick;
+  } else if (i === 1) tool.rotation.z = 0.94 * motion;
+  else if (i === 2) {
+    const a = 0.48 * motion;
+    tool.rotation.z = a;
+    const load = sim.bodies[0].position;
+    const dx = load.x - (-0.96 + 3.09 * Math.cos(a) - 1.93 * Math.sin(a));
+    const dy = load.y - (1.81 + 3.09 * Math.sin(a) + 1.93 * Math.cos(a));
+    arm.rotation.z = Math.atan2(dx, -dy) - a;
+    arm.scale.y = Math.hypot(dx, dy) / 2.6;
+  } else if (i === 3) root.position.x = -2 + 2.55 * motion;
   renderer.render(scene, camera);
 }
 function select(i) {
