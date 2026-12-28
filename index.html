@@ -241,8 +241,94 @@
         animation: none;
       }
     }
+
+    .explore #action,
+    .explore #steps,
+    .explore #back,
+    .work nav {
+      display: none;
+    }
+    #back {
+      position: absolute;
+      left: 4%;
+      bottom: 6%;
+      width: clamp(52px, 11vmin, 110px);
+    }
+    #steps {
+      display: flex;
+      align-items: center;
+      gap: 1vmin;
+      padding: 2vmin 3vmin;
+      border: 0.5vmin solid white;
+      background: #163455;
+      color: white;
+      border-radius: 6vmin;
+      font-size: 4vmin;
+      box-shadow: 0 0.7vmin #0b233d;
+    }
+    #steps i {
+      width: 3vmin;
+      height: 3vmin;
+      border-radius: 50%;
+      background: #47627d;
+      border: 2px solid white;
+    }
+    #steps i.done {
+      background: #ffd326;
+    }
+    .work footer {
+      width: 80%;
+      right: 0;
+      justify-content: center;
+      bottom: 5%;
+    }
+    .explore nav button {
+      width: min(10vmin, 14vw);
+    }
+    .explore footer {
+      pointer-events: none;
+    }
+    .explore nav {
+      pointer-events: auto;
+    }
+    @media (max-aspect-ratio: 1/1) {
+      .explore footer {
+        bottom: 6%;
+      }
+      .explore nav button {
+        width: 15vw;
+      }
+    }
+
+    #steps {
+      font-family: inherit;
+      width: auto;
+      aspect-ratio: auto;
+    }
+    #delivery {
+      display: none;
+      background: #ffcf26;
+      color: #163455;
+      border-radius: 5vmin;
+      width: auto;
+      aspect-ratio: auto;
+      font: 4vmin "Lilita One";
+      padding: 1.5vmin 3vmin;
+      gap: 1.5vmin;
+      box-shadow: 0 0.7vmin #db8012;
+      pointer-events: auto;
+    }
+    #delivery svg {
+      width: 6vmin;
+    }
+    .delivery #delivery {
+      display: flex;
+    }
+    .delivery nav {
+      display: none;
+    }
   </style>
-  <body>
+  <body class="explore">
     <header>
       <button id="horn" aria-label="Klakson Gogo">
         <img src="/gogo.svg" alt="" />
@@ -272,7 +358,18 @@
       </button>
     </aside>
     <output></output>
+    <button id="back" aria-label="Kembali berjalan">
+      <svg viewBox="0 0 24 24">
+        <path d="M1 12L12 2l11 10-2 2-2-2v10h-5v-7h-4v7H5V12l-2 2Z" />
+      </svg>
+    </button>
     <footer>
+      <button id="steps"><b></b><i></i><i></i><i></i></button
+      ><button id="delivery">
+        <svg viewBox="0 0 24 24">
+          <path d="M1 12L12 2l11 10-2 2-2-2v10h-5v-7h-4v7H5V12l-2 2Z" /></svg
+        >Antar ke rumah
+      </button>
       <nav aria-label="Pilih kendaraan"></nav>
       <button id="action" aria-label="Mulai">
         <svg viewBox="0 0 24 24">

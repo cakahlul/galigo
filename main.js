@@ -343,6 +343,7 @@ for (let k = -40; k < 41; k++)
       0.01,
       0.55,
     ).rotation.y = 0.16;
+const props = group(scene);
 for (const [x, z] of [
   [-5, 1.5],
   [-5.98, 0.7],
@@ -351,10 +352,10 @@ for (const [x, z] of [
   [-3.9, -4],
   [3.5, -4],
 ]) {
-  box(land, black, x, 0.08, z, 0.76, 0.15, 0.76, 0.05);
+  box(props, black, x, 0.08, z, 0.76, 0.15, 0.76, 0.05);
   for (let k = 0; k < 3; k++)
     mesh(
-      land,
+      props,
       new T.CylinderGeometry(0.21 - 0.08 * k, 0.29 - 0.08 * k, 0.28, 16),
       k === 1 ? white : red,
       x,
@@ -366,7 +367,7 @@ for (const x of [-7, 5.6]) {
   for (let k = 0; k < 3; k++) {
     const a = k === 2 ? 0.5 : k;
     cyl(
-      land,
+      props,
       0x868993,
       x + a,
       0.49 + (k === 2 ? 0.86 : 0),
@@ -376,7 +377,7 @@ for (const x of [-7, 5.6]) {
       true,
     );
     cyl(
-      land,
+      props,
       0x394250,
       x + a,
       0.49 + (k === 2 ? 0.86 : 0),
@@ -388,22 +389,30 @@ for (const x of [-7, 5.6]) {
   }
 }
 // Batch stationary scenery by material to reduce draw calls on tablets.
-land.updateMatrixWorld();
-const batches = new Map();
-land.traverse((obj) => {
-  if (!obj.isMesh) return;
-  if (!batches.has(obj.material)) batches.set(obj.material, []);
-  batches
-    .get(obj.material)
-    .push(obj.geometry.clone().applyMatrix4(obj.matrixWorld));
-});
-land.clear();
-for (const [material, parts] of batches) {
-  const m = new T.Mesh(mergeGeometries(parts), material);
-  m.castShadow = m.receiveShadow = true;
-  land.add(m);
+function batch(land) {
+  land.updateMatrixWorld();
+  const batches = new Map();
+  land.traverse((obj) => {
+    if (!obj.isMesh) return;
+    if (!batches.has(obj.material)) batches.set(obj.material, []);
+    batches
+      .get(obj.material)
+      .push(
+        (obj.geometry.index
+          ? obj.geometry.toNonIndexed()
+          : obj.geometry.clone()
+        ).applyMatrix4(obj.matrixWorld),
+      );
+  });
+  land.clear();
+  for (const [material, parts] of batches) {
+    const m = new T.Mesh(mergeGeometries(parts), material);
+    m.castShadow = m.receiveShadow = true;
+    land.add(m);
+  }
 }
-batches.clear();
+batch(land);
+batch(props);
 const rock = new T.DodecahedronGeometry();
 for (let j = 0; j < 38; j++)
   mesh(
@@ -480,6 +489,42 @@ function audio() {
   if (options.music) bg.play().catch(() => {});
   else bg.pause();
 }
+const clips = new Map();
+let voice,
+  request = 0;
+async function say(index) {
+  if (!options.sound || document.hidden) return;
+  const id = ++request;
+  voice?.stop();
+  try {
+    if (!clips.has(index))
+      clips.set(
+        index,
+        fetch("/voice/" + index + ".mp3")
+          .then((r) => r.arrayBuffer())
+          .then((data) => ctx.decodeAudioData(data)),
+      );
+    const buffer = await clips.get(index);
+    if (id !== request) return;
+    voice = ctx.createBufferSource();
+    voice.buffer = buffer;
+    voice.connect(ctx.destination);
+    volume.gain.value = 0.055;
+    voice.onended = () => {
+      if (id === request) volume.gain.value = 0.22;
+    };
+    voice.start();
+  } catch (error) {
+    clips.delete(index);
+    volume.gain.value = 0.22;
+    console.warn("Voice clip unavailable", error);
+  }
+}
+function stopVoice() {
+  request++;
+  voice?.stop();
+  if (volume) volume.gain.value = 0.22;
+}
 function tone(freq, end, len, type = "sine") {
   if (!options.sound) return;
   const o = ctx.createOscillator(),
@@ -500,8 +545,8 @@ for (const b of document.querySelectorAll(".audio")) {
     b.ariaPressed = options[b.id] = !options[b.id];
     save();
     audio();
-    if (!options.sound) window.speechSynthesis?.cancel();
-    else tone(410, 730, 0.25);
+    if (!options.sound) stopVoice();
+    else if (b.id === "sound") say(2);
   };
 }
 const output = document.querySelector("output");
@@ -574,7 +619,6 @@ function cheer() {
   options.stars |= 1 << options.vehicle;
   const complete = options.stars === 31 && before !== 31;
   showStars();
-  save();
   burst(innerWidth / 2, innerHeight * 0.42, complete ? 30 : 10);
   if (!reduced.matches)
     stars.children[options.vehicle].animate(
@@ -586,23 +630,12 @@ function cheer() {
       550,
     );
 
-  const phrase = complete
-    ? "Semua bintang!"
-    : ["Hebat!", "Bagus sekali!", "Keren!", "Luar biasa!"][
-        Math.floor(Math.random() * 4)
-      ];
-  output.textContent = "⭐ " + phrase;
-  clearTimeout(timer);
-  timer = setTimeout(() => (output.textContent = ""), 1500);
-  tone(490, 980, 0.32);
-  if (options.sound && window.speechSynthesis) {
-    const u = new SpeechSynthesisUtterance(phrase);
-    u.lang = "id-ID";
-    u.rate = 0.91;
-    u.pitch = 1.12;
-    speechSynthesis.cancel();
-    speechSynthesis.speak(u);
-  }
+  options.carrying = false;
+  save();
+  explore();
+  output.textContent = complete ? "Rumah kita sudah jadi!" : "⭐ Keren!";
+  say(complete ? 5 : 4);
+  timer = setTimeout(() => (output.textContent = ""), 2050);
 }
 let sim,
   progress = 0,
@@ -683,22 +716,283 @@ function select(i) {
   });
   draw();
 }
-buttons.forEach(
-  (b, i) =>
-    (b.onclick = () => {
-      audio();
-      select(i);
-      save();
-      tone(230, 520, 0.27);
-    }),
+// The yard uses miniature copies so switching jobs never moves the parked fleet.
+const yard = group(scene),
+  player = group(yard, 0, 0, 0);
+const parking = [
+  [-5, -3.6],
+  [5, -3.6],
+  [5.5, 2.1],
+  [0, 3.65],
+  [-5.5, 2.1],
+];
+const pads = [],
+  fleet = group(yard);
+for (const [i, [x, z]] of parking.entries()) {
+  const pad = group(yard, x, 0, z);
+  pads.push(pad);
+  cyl(pad, white, 0, 0.035, 0, 1.93, 0.065);
+  cyl(pad, 0xf4ac44, 0, 0.085, 0, 1.8, 0.07);
+  const model = rigs[i].root.clone();
+  model.visible = true;
+  model.position.set(i === 0 || i === 2 ? -0.61 : 0, 0.14, 0);
+  model.scale.setScalar(i === 0 || i === 2 ? 0.47 : 0.61);
+  model.rotation.y = x > 1 ? 2.72 : 0.38;
+  if (x > 1) model.position.x *= -1;
+  model.position.add(pad.position);
+  fleet.add(model);
+  if (i === 2) box(pad, red, -1.15, 0.68, -0.35, 0.5, 0.43, 0.5, 0.04);
+}
+batch(fleet);
+const house = group(yard, 0, 0, -3.8);
+box(house, 0xc18646, 0, 0.04, 0, 3.65, 0.09, 2.7, 0.04);
+const floors = Array.from({ length: 5 }, () => group(house));
+box(floors[0], steel, 0, 0.18, 0, 3.37, 0.32, 2.43, 0.06);
+for (const side of [-1, 1]) {
+  box(floors[1], 0xffd472, side * 1.42, 1, 0, 0.22, 1.53, 2.2);
+  box(floors[2], glass, side * 0.92, 1.1, 1.11, 0.66, 0.69, 0.11);
+  box(floors[2], white, side * 0.92, 1.1, 1.18, 0.05, 0.7, 0.05);
+  box(floors[3], red, side * 0.86, 2.09, 0, 2.02, 0.19, 2.83, 0.05).rotation.z =
+    -side * 0.43;
+}
+box(floors[1], 0xffe6a1, 0, 1, 0, 2.85, 1.5, 2.15);
+box(floors[2], 0x1d9daa, 0, 0.92, 1.11, 0.72, 1.2, 0.13);
+box(floors[4], 0xa25139, 1.08, 2.39, -0.57, 0.44, 0.94, 0.45);
+for (const x of [-1.4, 1.4])
+  oval(floors[4], 0x60ad29, x, 0.32, 1.32, 0.46, 0.46, 0.45);
+for (let j = 0; j < 4; j++)
+  box(
+    house,
+    white,
+    (j % 2 ? 1 : -1) * 1.7,
+    0.34,
+    j < 2 ? 1.26 : -1.26,
+    0.11,
+    0.68,
+    0.11,
+  );
+const limbs = [];
+for (const s of [-1, 1]) {
+  const leg = group(player, s * 0.19, 0.54, 0),
+    arm = group(player, s * 0.4, 1, 0);
+  limbs.push({ leg, arm, s });
+  box(leg, 0x225693, 0, -0.21, 0, 0.29, 0.41, 0.34, 0.08);
+  box(leg, black, 0, -0.43, 0.05, 0.32, 0.21, 0.43, 0.08);
+  box(arm, yellow, 0, -0.19, 0, 0.24, 0.5, 0.27, 0.1);
+  oval(arm, white, 0, -0.43, 0, 0.15, 0.17, 0.16);
+}
+box(player, 0x1764ad, 0, 0.81, 0, 0.68, 0.68, 0.49, 0.15);
+box(player, 0xff7216, 0, 0.94, 0, 0.72, 0.41, 0.52, 0.1);
+box(player, white, 0, 0.88, 0, 0.74, 0.096, 0.53);
+box(player, 0xffdfae, 0, 1.49, 0, 1, 0.89, 0.92, 0.33);
+for (const s of [-1, 1])
+  oval(player, black, 0.2 * s, 1.49, 0.45, 0.06, 0.093, 0.034);
+mesh(
+  player,
+  new T.TorusGeometry(0.113, 0.024, 6, 14, Math.PI),
+  black,
+  0,
+  1.37,
+  0.46,
+).rotation.z = Math.PI;
+oval(player, yellow, 0, 1.85, 0, 0.62, 0.45, 0.59);
+box(player, 0xffce19, 0, 1.82, 0.08, 1.32, 0.14, 1.29, 0.07);
+box(player, 0xffcd29, 0, 2.1, 0, 0.2, 0.44, 1, 0.1);
+const parcel = group(player, 0, 0.88, 0.56);
+box(parcel, 0xb9722c, 0, 0, 0, 0.83, 0.68, 0.65, 0.04);
+box(parcel, 0xffdf7d, 0, 0, 0, 0.18, 0.7, 0.67);
+box(parcel, 0xffdf7d, 0, 0, 0, 0.84, 0.12, 0.67);
+const delivery = document.querySelector("#delivery");
+const marker = mesh(
+  yard,
+  new T.RingGeometry(0.29, 0.37, 24),
+  white,
+  0,
+  0.03,
+  0,
 );
-function play(offset = 0) {
+marker.rotation.x = -Math.PI / 2;
+marker.visible = false;
+const mapCamera = new T.PerspectiveCamera(39, 1, 0.1, 90);
+const canvas = renderer.domElement;
+const steps = document.querySelector("#steps");
+const back = document.querySelector("#back");
+let exploring = true,
+  walkFrame,
+  drag,
+  stage = 0,
+  welcomed = false;
+function paintMap() {
+  renderer.render(scene, mapCamera);
+}
+function explore() {
+  cancelAnimationFrame(frame);
+  clearTimeout(timer);
+  output.textContent = "";
+  start = 0;
+  drag = null;
+  exploring = true;
+  document.body.className = options.carrying ? "explore delivery" : "explore";
+  props.visible = false;
+  parcel.visible = !!options.carrying;
+  for (const { arm } of limbs) arm.rotation.x = options.carrying ? -1.2 : 0;
+  yard.visible = true;
+  rigs.forEach(({ root, target }, i) => {
+    root.visible = target.visible = false;
+    buttons[i].ariaPressed = false;
+    pads[i].children[1].material = mats.get(
+      options.stars & (1 << i) ? 0x60ad29 : 0xf4ac44,
+    );
+  });
+  const count = stars.querySelectorAll(".won").length;
+  floors.forEach((part, i) => (part.visible = i < count));
+  marker.visible = false;
+  paintMap();
+}
+function walk(x, z, job) {
+  cancelAnimationFrame(walkFrame);
   audio();
-  if (start || drag) return;
+  if (!welcomed) {
+    say(options.carrying ? 12 : 0);
+    welcomed = true;
+  }
+  const from = player.position.clone();
+  const distance = Math.hypot(x - from.x, z - from.z);
+  player.rotation.y = Math.atan2(x - from.x, z - from.z);
+  marker.position.set(x, 0.042, z);
+  marker.visible = true;
+  const begin = performance.now();
+  function move(now) {
+    const t = Math.min(
+      1,
+      Math.max(0, (now - begin) / Math.max(220, distance * 201)),
+    );
+    const phase = t * distance * 4;
+    player.position.set(
+      from.x + (x - from.x) * t,
+      0.09 * Math.abs(Math.sin(phase)),
+      from.z + (z - from.z) * t,
+    );
+    for (const { arm, leg, s } of limbs) {
+      leg.rotation.x = t === 1 ? 0 : s * 0.61 * Math.sin(phase);
+      arm.rotation.x = options.carrying ? -1.2 : -leg.rotation.x;
+    }
+    if (t === 1) {
+      marker.visible = false;
+      player.position.y = player.rotation.y = 0;
+      if (job === -1) {
+        cheer();
+        return;
+      }
+      if (job !== undefined) {
+        props.visible = true;
+        exploring = false;
+        yard.visible = false;
+        document.body.className = "work";
+        stage = 0;
+        select(job);
+        updateSteps();
+        say(6 + job);
+        return;
+      }
+    }
+    paintMap();
+    if (t < 1) walkFrame = requestAnimationFrame(move);
+  }
+  walkFrame = requestAnimationFrame(move);
+}
+function deliver() {
+  walk(0, -1.98, -1);
+}
+delivery.onclick = deliver;
+function visit(i) {
+  const [x, z] = parking[i];
+  walk(x * 0.69, z + (z < 0 ? 1.74 : -1.8), i);
+}
+buttons.forEach((b, i) => (b.onclick = () => visit(i)));
+back.onclick = () => {
+  audio();
+  explore();
+  say(11);
+};
+function navigate(e) {
+  const ray = new T.Raycaster();
+  ray.setFromCamera(
+    {
+      x: (2 * e.clientX) / innerWidth - 1,
+      y: 1 - (2 * e.clientY) / innerHeight,
+    },
+    mapCamera,
+  );
+  const point = ray.ray.intersectPlane(
+    new T.Plane(new T.Vector3(0, 1, 0), 0),
+    new T.Vector3(),
+  );
+  if (!point) return;
+  const job = parking.findIndex(
+    ([x, z]) =>
+      Math.hypot(x - point.x, z - point.z) < 2 ||
+      ray.ray.intersectsSphere(new T.Sphere(new T.Vector3(x, 1.12, z), 1.35)),
+  );
+  if (options.carrying && Math.abs(point.x) < 2.4 && point.z < -1.9)
+    return deliver();
+  if (job >= 0) {
+    if (options.carrying) {
+      audio();
+      say(12);
+      return;
+    }
+    return visit(job);
+  }
+  const depth = Math.abs(point.x) < 2.1 ? -1.93 : -5.35;
+  walk(
+    T.MathUtils.clamp(point.x, -7.3, 7.3),
+    T.MathUtils.clamp(point.z, depth, 4.45),
+  );
+}
+const milestones = [
+  [0.32, 0.58, 1],
+  [0.21, 0.42, 1],
+  [0.25, 0.48, 1],
+  [0.21, 0.36, 1],
+  [0.28, 0.56, 1],
+];
+function updateSteps() {
+  steps.children[0].textContent = [
+    ["Gali", "Angkat", "Tuang"],
+    ["Naikkan", "Tuang", "Turunkan"],
+    ["Angkat", "Ayun", "Turunkan"],
+    ["Maju", "Dorong", "Mundur"],
+    ["Semprot", "Bidik", "Siram"],
+  ][options.vehicle][stage];
+  Array.from(steps.querySelectorAll("i")).forEach((dot, j) =>
+    dot.classList.toggle("done", j < stage),
+  );
+  action.ariaLabel = steps.children[0].textContent;
+}
+
+steps.onclick = () => {
+  audio();
+  say(
+    stage === 0
+      ? 6 + options.vehicle
+      : [
+          [13, 14],
+          [14, 15],
+          [16, 15],
+          [9, 17],
+          [18, 18],
+        ][options.vehicle][stage - 1],
+  );
+};
+function play(offset = progress) {
+  audio();
+  if (start || drag || stage === 3 || exploring) return;
+  const end = milestones[options.vehicle][stage];
   action.classList.add("busy");
   output.textContent = "";
-  start = performance.now() - offset * duration;
-  tone(58 + options.vehicle * 10, 145, 1.8, "triangle");
+  start = performance.now();
+  tone(58 + options.vehicle * 10, 145, 0.75, "triangle");
   if (options.sound) {
     const noise = ctx.createBufferSource(),
       filter = ctx.createBiquadFilter(),
@@ -715,38 +1009,53 @@ function play(offset = 0) {
     );
     gain.gain.value = 0.001;
     gain.gain.linearRampToValueAtTime(0.16, now + 0.25);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 2);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.86);
     noise.connect(filter).connect(gain).connect(ctx.destination);
     noise.start();
   }
   function animate(now) {
-    const t = Math.max(0, Math.min(1, (now - start) / duration));
+    const t = Math.min(end, offset + Math.max(0, now - start) / duration);
     draw(t);
-    if (t < 1) frame = requestAnimationFrame(animate);
+    if (t < end) frame = requestAnimationFrame(animate);
     else {
       start = 0;
       action.classList.remove("busy");
-      cheer();
+      stage++;
+      if (stage === 3) {
+        options.carrying = true;
+        save();
+        explore();
+        say(12);
+        burst(innerWidth / 2, innerHeight * 0.48, 8);
+      } else {
+        updateSteps();
+        say(stage === 1 ? 1 : 2);
+        burst(innerWidth / 2, innerHeight * 0.51, 5);
+      }
     }
   }
   frame = requestAnimationFrame(animate);
 }
 document.querySelector("#action").onclick = () => play();
-const canvas = renderer.domElement;
-let drag;
+
 canvas.onpointerdown = (e) => {
   if (!e.isPrimary) return;
+  if (exploring) return navigate(e);
+  if (start || stage === 3) return;
   audio();
-  cancelAnimationFrame(frame);
-  start = 0;
-  action.classList.remove("busy");
   canvas.setPointerCapture(e.pointerId);
-  drag = { x: e.clientX, y: e.clientY, t: 0 };
+  drag = { x: e.clientX, y: e.clientY, base: progress, t: progress };
 };
 canvas.onpointermove = (e) => {
   if (!drag || !e.isPrimary) return;
   const distance = Math.hypot(e.clientX - drag.x, e.clientY - drag.y);
-  drag.t = Math.max(drag.t, Math.min(0.78, distance / (innerHeight * 0.44)));
+  drag.t = Math.max(
+    drag.t,
+    Math.min(
+      milestones[options.vehicle][stage],
+      drag.base + distance / (innerHeight * 1.1),
+    ),
+  );
   draw(drag.t);
 };
 canvas.onpointerup = canvas.onpointercancel = (e) => {
@@ -766,14 +1075,21 @@ function resize() {
   home.copy(camera.position);
   camera.lookAt(0, 1.64, 0);
   camera.updateProjectionMatrix();
-  if (rig) draw(progress);
+  mapCamera.aspect = camera.aspect;
+  mapCamera.position
+    .set(0, 15, 16)
+    .multiplyScalar(Math.max(1, 1.2 / mapCamera.aspect));
+  mapCamera.lookAt(0, 0, 0);
+  mapCamera.updateProjectionMatrix();
+  if (exploring) paintMap();
+  else draw(progress);
 }
 window.onresize = resize;
 resize();
-select(rigs[options.vehicle] ? options.vehicle : 0);
+explore();
 document.onvisibilitychange = () => {
   if (document.hidden) {
     bg.pause();
-    window.speechSynthesis?.cancel();
+    stopVoice();
   } else if (ctx) audio();
 };

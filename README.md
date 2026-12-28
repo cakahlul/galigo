@@ -2,13 +2,16 @@
 
 # GaliGo! 🚧
 
-A 3D construction playground with Indonesian encouragement. Tip a truckload of rocks, knock down a wall and collect a gold star with each machine. Tap **Gogo**, the little hard hat, to honk.
+Help Gogo build a house in a 3D construction yard. Five machines, fifteen tasks and five deliveries. Indonesian voice prompts guide each job.
 
-![GaliGo gameplay with excavator, five machines and star collection](docs/play.png)
+![Gogo in the construction yard surrounded by five machines](docs/yard.png)
 
 ## Play
 
-Pick a vehicle and tap the scene or green button. Drag to control how quickly the action unfolds. Release to let it finish. Each machine earns its own star. Everything stays playable after all five stars light up.
+1. Tap open ground to walk. Tap a parked vehicle or its picture to walk over and start work.
+2. Drag the scene or tap the green button to complete one step. Tap the action word to hear the instruction again. The home button takes you back to the yard.
+3. After three steps, Gogo carries a parcel. Tap the house site or **Antar ke rumah** to deliver it. Each different machine adds a star and a new part of the house.
+4. Look for orange parking spots to find unfinished jobs. Green spots stay open for replay.
 
 | Vehicle | Action |
 | --- | --- |
@@ -18,7 +21,13 @@ Pick a vehicle and tap the scene or green button. Drag to control how quickly th
 | Bulldozer | Push through a brick wall |
 | Truk air | Knock over blocks with a water jet |
 
-Music and sound have separate switches. Stars, vehicle choice and audio settings stay in this browser. Speech uses the device's Indonesian voice when available. No account or paid audio service required.
+Music and speech have separate switches. The speaker controls voices and effects. The hard hat honks. This browser saves stars, pending deliveries and audio settings.
+
+## Bahasa Indonesia
+
+The game plays 19 bundled Indonesian speech clips through Web Audio. No installed voice, account or paid API is needed. Music softens during speech.
+
+The original Indonesian prompts were synthesized offline with [Piper news_tts](https://huggingface.co/rhasspy/piper-voices/blob/main/id/id_ID/news_tts/medium/MODEL_CARD), trained on the [Indonesian speech corpus](https://github.com/s-sakti/data_indsp_news_tts). The dataset uses [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). The clips in `public/voice` are supplied under those same terms for noncommercial use. Pitch, timing and volume were adjusted.
 
 ## Under the hood
 
