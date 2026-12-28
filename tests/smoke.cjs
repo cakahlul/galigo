@@ -15,16 +15,22 @@ const { chromium } = require("playwright");
     await p.waitForFunction(
       () => document.querySelector("output").textContent.length > 0,
       null,
-      { timeout: 6000 },
+      { timeout: 12000 },
     );
     await p.evaluate(() => (document.querySelector("output").textContent = ""));
   }
+  await p.waitForSelector("#stars img.won:nth-child(5)");
+  await p.tap("#horn");
   await p.tap("#music");
   await p.reload();
   await p.waitForSelector("nav button:nth-child(5)[aria-pressed=true]", {
     timeout: 4000,
   });
   await p.waitForSelector("#music[aria-pressed=false]", { timeout: 4000 });
+  require("node:assert/strict").equal(
+    await p.locator("#stars .won").count(),
+    5,
+  );
   await b.close();
 })().catch((e) => {
   console.error(e);

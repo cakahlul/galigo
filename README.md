@@ -1,9 +1,33 @@
-# GaliGo!
+![GaliGo! — Gali. Angkat. Bangun!](docs/banner.png)
 
-Tap a vehicle, then tap the scene or green play button. Drag across the scene to move through an action. Music and sound can be switched independently. The last vehicle and audio preferences stay in localStorage.
+# GaliGo! 🚧
 
-Run `npm ci` and `npm run dev`. For Vercel import this repository using Vite defaults (`npm run build`, output `dist`). No environment variables or database required.
+A 3D construction playground with Indonesian encouragement. Tip a truckload of rocks, knock down a wall and collect a gold star with each machine. Tap **Gogo**, the little hard hat, to honk.
 
-Requires WebGL 2. Use landscape orientation. Indonesian speech uses browser speech synthesis with id-ID. Availability and pronunciation depend on the installed voices. Effects use Web Audio and the original instrumental is bundled.
+![GaliGo gameplay with excavator, five machines and star collection](docs/play.png)
 
-For the optional smoke test, install Playwright locally with `npm install --no-save playwright` and `npx playwright install chromium`. Run `npm run build && npx vite preview`, then `node tests/smoke.cjs` in another terminal.
+## Play
+
+Pick a vehicle and tap the scene or green button. Drag to control how quickly the action unfolds. Release to let it finish. Each machine earns its own star. Everything stays playable after all five stars light up.
+
+| Vehicle | Action |
+| --- | --- |
+| Ekskavator | Scoop sand |
+| Truk jungkit | Tip the bed and watch rocks tumble |
+| Derek | Hoist a swinging load |
+| Bulldozer | Push through a brick wall |
+| Truk air | Spray the sand pile |
+
+Music and sound have separate switches. Stars, vehicle choice and audio settings stay in this browser. Speech uses the device's Indonesian voice when available. No account or paid audio service required.
+
+## Under the hood
+
+Three.js renders the yard with WebGL 2. Cannon-es steps the truck cargo and brick wall at 60 Hz, independently of frame rate. The moving bed and blade drive collisions. Other machinery uses animated joints. The camera follows the action with damping and reacts to impacts. Reduced motion disables camera movement and star bursts.
+
+## Run and deploy
+
+Use Node.js 22 or newer. Run `npm ci` and `npm run dev`. For Vercel, import this repository with the Vite preset. Build with `npm run build` and serve `dist`. No environment variables required.
+
+## Verify
+
+Run `node tests/physics.js` for collision and frame independence checks. For the browser smoke test, install Playwright locally with `npm install --no-save playwright` and `npx playwright install chromium`. Run `npm run build && npx vite preview`, then `node tests/smoke.cjs` in another terminal.

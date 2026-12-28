@@ -5,7 +5,10 @@
     name="viewport"
     content="width=device-width, initial-scale=1, viewport-fit=cover"
   />
-  <title>GaliGo! • Dunia Konstruksi</title>
+  <link rel="icon" href="/gogo.svg" /><link
+    rel="apple-touch-icon"
+    href="/icon.png"
+  /><title>GaliGo! • Dunia Konstruksi</title>
   <style>
     * {
       box-sizing: border-box;
@@ -139,9 +142,114 @@
       font-size: 5vmin;
       white-space: nowrap;
     }
+
+    header,
+    #stars {
+      position: absolute;
+      display: flex;
+      align-items: center;
+      top: 3%;
+      left: 2.5%;
+    }
+    h1 {
+      position: static;
+      font-size: min(7.6vmin, 8.6vw);
+      transform: rotate(-5deg) skew(-7deg);
+      filter: drop-shadow(0 3px 0 #fff);
+    }
+    #horn {
+      background: none;
+      border: 0;
+      box-shadow: none;
+      width: clamp(44px, 10vmin, 110px);
+      transform: rotate(-10deg);
+      filter: drop-shadow(0 3px 0 white);
+    }
+    #stars {
+      left: 50%;
+      transform: translateX(-50%);
+      top: 4%;
+      gap: 0.65vmin;
+      padding: 0.85vmin 1.65vmin;
+      background: #184469;
+      border: 0.45vmin solid white;
+      border-radius: 6vmin;
+      box-shadow: 0 0.55vmin #13345244;
+      pointer-events: none;
+    }
+    #stars img {
+      width: 5vmin;
+      opacity: 0.32;
+      filter: grayscale(1);
+    }
+    #stars .won {
+      opacity: 1;
+      filter: none;
+    }
+    nav button.won:after {
+      content: "";
+      position: absolute;
+      top: -9%;
+      right: -8%;
+      width: 35%;
+      aspect-ratio: 1;
+      background: url("/star.svg") center/contain no-repeat;
+      filter: drop-shadow(0 2px white);
+    }
+    output {
+      top: 15%;
+    }
+    #action.busy svg {
+      display: none;
+    }
+    #action.busy:before {
+      content: "";
+      width: 44%;
+      aspect-ratio: 1;
+      border: 0.75vmin solid white;
+      border-right-color: transparent;
+      border-radius: 50%;
+      animation: spin 0.85s linear infinite;
+    }
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+    .spark {
+      pointer-events: none;
+      position: fixed;
+      width: clamp(14px, 3vmin, 32px);
+      z-index: 4;
+    }
+    @media (max-aspect-ratio: 1/1) {
+      #stars {
+        top: 15%;
+      }
+      output {
+        top: 23%;
+      }
+      footer {
+        bottom: 9%;
+      }
+      nav button {
+        width: 12.7vw;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #action.busy:before {
+        animation: none;
+      }
+    }
   </style>
   <body>
-    <h1>Gali<span>Go!</span></h1>
+    <header>
+      <button id="horn" aria-label="Klakson Gogo">
+        <img src="/gogo.svg" alt="" />
+      </button>
+      <h1>Gali<span>Go!</span></h1>
+    </header>
+    <div id="stars" role="img"></div>
     <aside>
       <button class="audio" id="music" aria-label="Musik">
         <svg viewBox="0 0 24 24">

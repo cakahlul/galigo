@@ -1,3 +1,4 @@
+import { simulation, stroke, duration } from "./physics.js";
 import "@fontsource/lilita-one/latin.css";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import * as T from "three";
@@ -198,7 +199,7 @@ for (let i = 0; i < 5; i++) {
     box(tool, yellow, 1.18, 0.63, 0, 2.63, 1.31, 2.23, 0.09);
     for (let k = 0; k < 5; k++)
       box(tool, 0xffca25, 0.14 + k * 0.5, 0.65, 1.14, 0.14, 1.23, 0.08);
-    oval(tool, sand, 1.18, 1.26, 0, 1.26, 0.47, 1);
+    box(tool, yellow, 2.56, 1.65, 0, 0.16, 0.84, 2.2, 0.05);
   } else if (i === 3) {
     box(tool, steel, 2.26, 0.75, 0, 0.27, 1.44, 3.18, 0.09);
     box(tool, yellow, 2.12, 0.86, 0, 0.4, 1.41, 3.1, 0.08);
@@ -375,7 +376,17 @@ function pile(p, x) {
   }
 }
 pile(rigs[0].target, 2.45);
-pile(rigs[1].target, -2.55);
+for (let j = 0; j < 24; j++) {
+  const stone = mesh(
+    rigs[1].target,
+    rock,
+    [sand, 0xb85c21, 0xffb53b][j % 3],
+    0,
+    0,
+    0,
+  );
+  stone.scale.setScalar(0.239);
+}
 for (let j = 0; j < 2; j++)
   box(
     rigs[2].target,
@@ -404,7 +415,7 @@ pile(rigs[4].target, 2.6);
 const drops = Array.from({ length: 34 }, () =>
   oval(scene, 0x37baff, 0, 0, 0, 0.09, 0.09, 0.09),
 );
-const options = { vehicle: 0, music: true, sound: true };
+const options = { stars: 0, vehicle: 0, music: true, sound: true };
 try {
   Object.assign(options, JSON.parse(localStorage.galigo));
 } catch {}
@@ -458,10 +469,92 @@ for (const b of document.querySelectorAll(".audio")) {
   };
 }
 const output = document.querySelector("output");
+const action = document.querySelector("#action");
+const stars = document.querySelector("#stars");
+const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+function burst(x, y, n) {
+  if (reduced.matches) return;
+  for (let i = 0; i < n; i++) {
+    const spark = new Image();
+    spark.src = "/star.svg";
+    spark.alt = "";
+    spark.className = "spark";
+    spark.style.left = x + "px";
+    spark.style.top = y + "px";
+    document.body.append(spark);
+    const dx = (Math.random() - 0.5) * Math.min(500, innerWidth * 0.65);
+    const dy = 50 + Math.random() * innerHeight * 0.19;
+    spark.animate(
+      [
+        { transform: "scale(.3)" },
+        {
+          transform: "translate(" + dx / 2 + "px,-" + dy + "px) rotate(100deg)",
+          offset: 0.45,
+        },
+        {
+          transform: "translate(" + dx + "px,65px) rotate(240deg) scale(.4)",
+          opacity: 0,
+        },
+      ],
+      { duration: 700 + Math.random() * 450 },
+    ).onfinish = () => spark.remove();
+  }
+}
+const horn = document.querySelector("#horn");
+horn.onclick = () => {
+  audio();
+  tone(330, 290, 0.52, "triangle");
+  tone(415, 370, 0.5, "triangle");
+  if (!reduced.matches)
+    horn.animate(
+      [
+        { rotate: "0deg" },
+        { rotate: "24deg", scale: 1.25 },
+        { rotate: "-12deg" },
+        { rotate: "0deg" },
+      ],
+      450,
+    );
+  burst(horn.offsetWidth, innerHeight * 0.18, 5);
+};
+for (const name of names) {
+  const star = new Image();
+  star.src = "/star.svg";
+  star.alt = "";
+  stars.append(star);
+}
+function showStars() {
+  buttons.forEach((b, i) => {
+    const won = !!(options.stars & (1 << i));
+    b.classList.toggle("won", won);
+    stars.children[i].classList.toggle("won", won);
+    b.ariaLabel = names[i] + (won ? ", bintang didapat" : "");
+  });
+  stars.ariaLabel = stars.querySelectorAll(".won").length + " dari 5 bintang";
+}
+showStars();
 function cheer() {
-  const phrase = ["Hebat!", "Bagus sekali!", "Keren!", "Luar biasa!"][
-    Math.floor(Math.random() * 4)
-  ];
+  const before = options.stars;
+  options.stars |= 1 << options.vehicle;
+  const complete = options.stars === 31 && before !== 31;
+  showStars();
+  save();
+  burst(innerWidth / 2, innerHeight * 0.42, complete ? 30 : 10);
+  if (!reduced.matches)
+    stars.children[options.vehicle].animate(
+      [
+        { transform: "scale(1)" },
+        { transform: "scale(1.6) rotate(20deg)" },
+        { transform: "scale(1)" },
+      ],
+      550,
+    );
+
+  const phrase = complete
+    ? "Semua bintang!"
+    : ["Hebat!", "Bagus sekali!", "Keren!", "Luar biasa!"][
+        Math.floor(Math.random() * 4)
+      ];
   output.textContent = "⭐ " + phrase;
   clearTimeout(timer);
   timer = setTimeout(() => (output.textContent = ""), 1500);
@@ -475,10 +568,44 @@ function cheer() {
     speechSynthesis.speak(u);
   }
 }
+let sim,
+  progress = 0,
+  lastHit = 0,
+  shake = 0,
+  follow = 0;
+const home = new T.Vector3();
+function impact(speed) {
+  const now = performance.now();
+  if (now - lastHit < 90) return;
+  lastHit = now;
+  shake = Math.min(0.068, speed * 0.012);
+  if (ctx) tone(90 + speed * 25, 39, 0.17, "triangle");
+}
 function draw(t = 0) {
   const i = options.vehicle,
     { root, tool, target, arm, load } = rig;
-  const lift = Math.sin(Math.PI * t),
+  const elapsed = (Math.max(0, t - progress) * duration) / 1000;
+  if (i === 1 || i === 3) {
+    if (!sim || t < progress) sim = simulation(i, impact);
+    sim.advance(t);
+    sim.bodies.forEach((body, j) => {
+      const obj = target.children[j];
+      obj.position.copy(body.position);
+      obj.quaternion.copy(body.quaternion);
+    });
+  }
+  progress = t;
+  const motion = stroke(t);
+  const focus = [0.34, -0.86, -0.42, 1.06, 0.55][i];
+  follow = T.MathUtils.damp(follow, focus * motion, 6, elapsed);
+  shake *= Math.exp(-elapsed * 12);
+  camera.position.copy(home);
+  if (!reduced.matches) {
+    camera.position.x += follow;
+    camera.position.y += Math.sin(t * 220) * shake;
+    camera.position.z -= motion * 0.57;
+  }
+  const lift = Math.sin(Math.PI * t) ** 2,
     reach = Math.sin(Math.PI * Math.min(1, t * 1.7));
   root.position.y = 0.047 * Math.sin(12 * t);
   if (i === 0) {
@@ -488,20 +615,14 @@ function draw(t = 0) {
     load.visible = t > 0.28 && t < 0.84;
     target.scale.y = 1 - 0.48 * lift;
   } else if (i === 1) {
-    tool.rotation.z = 0.87 * lift;
-    target.scale.y = 0.1 + 0.9 * lift;
+    tool.rotation.z = 0.94 * motion;
   } else if (i === 2) {
-    tool.rotation.z = 0.58 * lift;
-    arm.rotation.z = -tool.rotation.z;
-    arm.scale.y = 1 - 0.125 * lift + 0.245 * Math.pow(lift, 14);
+    tool.rotation.z = 0.58 * motion;
+    const swing = 0.18 * Math.sin(4 * Math.PI * t) * lift;
+    arm.rotation.z = -tool.rotation.z + swing;
+    arm.scale.y = 1 - 0.125 * motion + 0.245 * Math.pow(motion, 14);
   } else if (i === 3) {
-    root.position.x = -2 + 2 * lift;
-    const push = Math.max(0, lift - 0.59) * 2.44;
-    target.children.forEach((b, j) => {
-      b.position.x = 2.1 + push * (1 + j * 0.18);
-      b.position.y = 0.32 + Math.floor(j / 3) * 0.65 * (1 - push);
-      b.rotation.z = -push * j;
-    });
+    root.position.x = -2 + 2.55 * motion;
   } else target.scale.y = 1 - 0.96 * lift;
   drops.forEach((d, j) => {
     d.visible = i === 4 && t > 0 && t < 1;
@@ -515,10 +636,23 @@ function draw(t = 0) {
   renderer.render(scene, camera);
 }
 function select(i) {
+  drag = null;
+  output.textContent = "";
+  action.classList.remove("busy");
+  action.ariaLabel = [
+    "Gali pasir",
+    "Tuang pasir",
+    "Angkat balok",
+    "Dorong bata",
+    "Semprot air",
+  ][i];
+
   cancelAnimationFrame(frame);
   start = 0;
   options.vehicle = i;
   rig = rigs[i];
+  sim = null;
+  follow = shake = 0;
   rigs.forEach(({ root, target }, j) => {
     root.visible = target.visible = i === j;
     buttons[j].ariaPressed = i === j;
@@ -536,8 +670,10 @@ buttons.forEach(
 );
 function play(offset = 0) {
   audio();
-  if (start) return;
-  start = performance.now() - offset * 2200;
+  if (start || drag) return;
+  action.classList.add("busy");
+  output.textContent = "";
+  start = performance.now() - offset * duration;
   tone(58 + options.vehicle * 10, 145, 1.8, "triangle");
   if (options.sound) {
     const noise = ctx.createBufferSource(),
@@ -560,11 +696,12 @@ function play(offset = 0) {
     noise.start();
   }
   function animate(now) {
-    const t = Math.max(0, Math.min(1, (now - start) / 2200));
+    const t = Math.max(0, Math.min(1, (now - start) / duration));
     draw(t);
     if (t < 1) frame = requestAnimationFrame(animate);
     else {
       start = 0;
+      action.classList.remove("busy");
       cheer();
     }
   }
@@ -578,19 +715,22 @@ canvas.onpointerdown = (e) => {
   audio();
   cancelAnimationFrame(frame);
   start = 0;
+  action.classList.remove("busy");
   canvas.setPointerCapture(e.pointerId);
   drag = { x: e.clientX, y: e.clientY, t: 0 };
 };
 canvas.onpointermove = (e) => {
   if (!drag || !e.isPrimary) return;
   const distance = Math.hypot(e.clientX - drag.x, e.clientY - drag.y);
-  drag.t = Math.min(0.78, distance / (innerHeight * 0.44));
+  drag.t = Math.max(drag.t, Math.min(0.78, distance / (innerHeight * 0.44)));
   draw(drag.t);
 };
 canvas.onpointerup = canvas.onpointercancel = (e) => {
   if (!drag || !e.isPrimary) return;
-  play(drag.t);
+  const offset = drag.t;
   drag = null;
+  if (offset < 0.04) burst(e.clientX, e.clientY, 4);
+  play(offset);
 };
 function resize() {
   renderer.setPixelRatio(Math.min(1, 1400 / innerWidth));
@@ -599,9 +739,10 @@ function resize() {
   camera.position
     .set(4, 5.45, 13)
     .multiplyScalar(Math.max(1, 1.25 / camera.aspect));
+  home.copy(camera.position);
   camera.lookAt(0, 1.64, 0);
   camera.updateProjectionMatrix();
-  if (rig) draw();
+  if (rig) draw(progress);
 }
 window.onresize = resize;
 resize();
