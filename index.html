@@ -1,6 +1,13 @@
 <!doctype html>
 <html lang="id">
   <meta charset="utf-8" />
+  <link rel="canonical" href="https://galigo-gg.vercel.app/" />
+  <meta property="og:url" content="https://galigo-gg.vercel.app/" />
+  <meta property="og:title" content="GaliGo! — Gali. Angkat. Bangun!" />
+  <meta
+    property="og:description"
+    content="Bantu Gogo membangun rumah dengan lima alat berat dalam enam cerita interaktif."
+  />
   <meta
     name="viewport"
     content="width=device-width, initial-scale=1, viewport-fit=cover"
@@ -97,7 +104,18 @@
       filter: grayscale(1);
       opacity: 0.55;
     }
-    [aria-pressed="false"].audio:after {
+    .audio.waiting:after {
+      content: "";
+      position: absolute;
+      right: -5%;
+      bottom: -5%;
+      width: 40%;
+      height: 40%;
+      border-radius: 50%;
+      background: #ffcf26 url("/ready.svg") center / 65% no-repeat;
+      border: 2px solid #163455;
+    }
+    [aria-pressed="false"].audio:not(.waiting):after {
       content: "";
       position: absolute;
       width: 72%;

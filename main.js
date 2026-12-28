@@ -487,22 +487,85 @@ const save = () => {
   } catch {}
 };
 let stage = journey(options.step);
-const bg = new Audio("/play.mp3");
-bg.preload = "auto";
-bg.loop = true;
-let ctx, volume, frame, timer;
-function audio() {
-  ctx ??= new (window.AudioContext || window.webkitAudioContext)();
-  ctx.resume();
-  if (!volume) {
-    volume = ctx.createGain();
-    volume.gain.value = 0.22;
-    ctx.createMediaElementSource(bg).connect(volume).connect(ctx.destination);
-  }
-  if (options.music) bg.play().catch(() => {});
-  else bg.pause();
-}
+const ctx = new (window.AudioContext || window.webkitAudioContext)();
+const volume = ctx.createGain();
+volume.gain.value = 0.22;
+volume.connect(ctx.destination);
 const clips = new Map();
+let music, frame, timer;
+function loadClip(path) {
+  if (!clips.has(path)) {
+    clips.set(
+      path,
+      fetch(path)
+        .then((response) => {
+          if (!response.ok) throw new Error(path + " " + response.status);
+          return response.arrayBuffer();
+        })
+        .then((data) => ctx.decodeAudioData(data))
+        .catch((error) => {
+          clips.delete(path);
+          throw error;
+        }),
+    );
+  }
+  return clips.get(path);
+}
+function syncButtons() {
+  for (const b of document.querySelectorAll(".audio")) {
+    const enabled = options[b.id];
+    const waiting =
+      enabled && (ctx.state !== "running" || (b.id === "music" && !music));
+    b.ariaPressed = String(enabled && !waiting);
+    b.classList.toggle("waiting", waiting);
+    const name = b.id === "music" ? "Musik" : "Suara";
+    b.ariaLabel = waiting ? "Aktifkan " + name.toLowerCase() : name;
+  }
+}
+async function startMusic() {
+  try {
+    const buffer = await loadClip("/play.mp3");
+    if (music || !options.music || document.hidden || ctx.state !== "running")
+      return;
+    music = ctx.createBufferSource();
+    music.buffer = buffer;
+    music.loop = true;
+    music.connect(volume);
+    music.start();
+  } catch (error) {
+    music = null;
+    console.warn("Music unavailable", error);
+  }
+  syncButtons();
+}
+function audio() {
+  if (document.hidden) return;
+  if (ctx.state !== "running") ctx.resume().catch(syncButtons);
+  if (options.music && !music && ctx.state === "running") startMusic();
+  if (!options.music && music) {
+    music.stop();
+    music = null;
+  }
+  syncButtons();
+}
+ctx.onstatechange = () => {
+  if (ctx.state === "running") audio();
+  else syncButtons();
+};
+// A touch can grant playback permission on release, after pointerdown.
+for (const event of ["pointerup", "touchend", "keydown"]) {
+  document.addEventListener(
+    event,
+    (e) => {
+      if (
+        !e.target.closest?.(".audio") &&
+        (ctx.state !== "running" || (options.music && !music))
+      )
+        audio();
+    },
+    { capture: true, passive: true },
+  );
+}
 let voice,
   request = 0;
 async function say(index) {
@@ -510,14 +573,7 @@ async function say(index) {
   const id = ++request;
   voice?.stop();
   try {
-    if (!clips.has(index))
-      clips.set(
-        index,
-        fetch("/voice/" + index + ".mp3")
-          .then((r) => r.arrayBuffer())
-          .then((data) => ctx.decodeAudioData(data)),
-      );
-    const buffer = await clips.get(index);
+    const buffer = await loadClip("/voice/" + index + ".mp3");
     if (id !== request) return;
     voice = ctx.createBufferSource();
     voice.buffer = buffer;
@@ -528,7 +584,6 @@ async function say(index) {
     };
     voice.start();
   } catch (error) {
-    clips.delete(index);
     volume.gain.value = 0.22;
     console.warn("Voice clip unavailable", error);
   }
@@ -536,7 +591,7 @@ async function say(index) {
 function stopVoice() {
   request++;
   voice?.stop();
-  if (volume) volume.gain.value = 0.22;
+  volume.gain.value = 0.22;
 }
 function tone(freq, end, len, type = "sine") {
   if (!options.sound) return;
@@ -553,9 +608,8 @@ function tone(freq, end, len, type = "sine") {
   o.stop(t + len);
 }
 for (const b of document.querySelectorAll(".audio")) {
-  b.ariaPressed = options[b.id];
   b.onclick = () => {
-    b.ariaPressed = options[b.id] = !options[b.id];
+    options[b.id] = b.classList.contains("waiting") || !options[b.id];
     save();
     audio();
     if (!options.sound) {
@@ -1207,7 +1261,7 @@ function depart(i) {
 function impact(speed) {
   if (performance.now() - lastHit < 110) return;
   lastHit = performance.now();
-  if (ctx) tone(90 + speed * 18, 42, 0.12, "triangle");
+  tone(90 + speed * 18, 42, 0.12, "triangle");
 }
 function work() {
   switchMode("work");
@@ -1421,7 +1475,7 @@ $("back").onclick = () => {
 };
 function resume() {
   if (document.hidden || reset.open) return;
-  if (ctx) audio();
+  audio();
   last = performance.now();
   cancelAnimationFrame(frame);
   if (mode === "drive" || mode === "work") frame = requestAnimationFrame(loop);
@@ -1506,7 +1560,7 @@ function celebrate() {
   dance(performance.now());
   win.showModal();
   confetti();
-  if (ctx) say(5);
+  say(5);
 }
 function paintLanding() {
   const scale = Math.max(1, 1.4 / camera.aspect);
@@ -1586,9 +1640,10 @@ function resize() {
 window.onresize = resize;
 resize();
 landing();
+audio();
 document.onvisibilitychange = () => {
   if (document.hidden) {
-    bg.pause();
+    ctx.suspend().catch(syncButtons);
     stopVoice();
     release();
     cancelAnimationFrame(frame);
