@@ -1,5 +1,16 @@
+import { stories, finishLine, journey } from "./journey.js";
+import {
+  excavator,
+  simulation,
+  order,
+  stepTime,
+  heights,
+  ground,
+  drive,
+  clamp,
+} from "./physics.js";
 import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
-import { excavator, simulation, stroke, duration } from "./physics.js";
+
 import "@fontsource/lilita-one/latin.css";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import * as T from "three";
@@ -45,7 +56,7 @@ function put(p, o, x, y, z) {
   return o;
 }
 const group = (p, x = 0, y = 0, z = 0) => put(p, new T.Group(), x, y, z);
-function mesh(p, g, c, x, y, z) {
+function material(c) {
   if (!mats.has(c))
     mats.set(
       c,
@@ -59,7 +70,10 @@ function mesh(p, g, c, x, y, z) {
           c === steel ? 0.78 : c === glass ? 0.52 : c === yellow ? 0.24 : 0,
       }),
     );
-  const a = put(p, new T.Mesh(g, mats.get(c)), x, y, z);
+  return mats.get(c);
+}
+function mesh(p, g, c, x, y, z) {
+  const a = put(p, new T.Mesh(g, material(c)), x, y, z);
   a.castShadow = a.receiveShadow = true;
   return a;
 }
@@ -115,7 +129,7 @@ for (let i = 0; i < 5; i++) {
   const base = group(root),
     tool = group(base),
     target = group(scene);
-  rigs.push({ root, base, tool, target });
+  rigs.push({ root, base, tool, target, wheels: [] });
   box(base, black, 0, 0.87, 0, 3.45, 0.54, 1.66, 0.14);
   for (const s of [-1, 1]) {
     if (!truck) box(base, black, 0, 0.53, s * 0.93, 3.94, 1.06, 0.61, 0.5);
@@ -133,7 +147,10 @@ for (let i = 0; i < 5; i++) {
         0.05,
         true,
       );
-      cyl(base, color, x, truck ? r : 0.53, s * 1.35, r * 0.24, 0.05, true);
+      const hub = group(base, x, truck ? r : 0.53, s * 1.38);
+      rigs[i].wheels.push(hub);
+      cyl(hub, color, 0, 0, 0, r * 0.24, 0.05, true);
+      box(hub, white, 0, r * 0.54, 0, 0.06, r * 0.21, 0.04);
     }
     if (!truck)
       for (let j = -7; j <= 7; j++)
@@ -225,10 +242,6 @@ for (let i = 0; i < 5; i++) {
     } else {
       cyl(arm, black, 0, -1, 0, 0.04, 2);
       box(arm, yellow, 0, -2, 0, 0.44, 0.4, 0.44);
-      const crate = group(target, 2.13, 1.14, -0.44);
-      box(crate, red, 0, 0, 0, 1, 0.84, 1, 0.06);
-      for (const x of [-0.31, 0.31])
-        box(crate, steel, x, 0, 0, 0.07, 0.86, 1.02);
     }
     for (const [p, x, y] of [
       [arm, 0, 0],
@@ -434,50 +447,50 @@ for (let j = 0; j < 24; j++) {
   );
   stone.scale.setScalar(0.239);
 }
-for (let j = 0; j < 12; j++)
-  box(
-    rigs[3].target,
-    j % 2 ? 0xb34924 : 0xe97642,
-    2.1,
-    0.32 + Math.floor(j / 3) * 0.65,
-    (j % 3) - 1,
-    0.73,
-    0.63,
-    0.97,
-    0.05,
-  );
-for (let j = 0; j < 9; j++)
-  box(
-    rigs[4].target,
-    [red, yellow, 0x34ad69][Math.floor(j / 3)],
-    0,
-    0,
-    0,
-    0.58,
-    0.62,
-    0.68,
-    0.06,
-  );
+for (let j = 0; j < 24; j++)
+  mesh(rigs[3].target, rock, steel, 0, 0, 0).scale.setScalar(0.239);
 for (let j = 0; j < 36; j++)
-  oval(rigs[4].target, 0x219fff, 0, 0, 0, 0.11, 0.11, 0.11);
-const options = { stars: 0, vehicle: 0, music: true, sound: true };
+  oval(rigs[4].target, 0x249fea, 0, 0, 0, 0.11, 0.11, 0.11);
+const options = {
+  music: true,
+  sound: true,
+  step: 0,
+  started: false,
+  piles: [[], [], [], []],
+};
 try {
-  Object.assign(options, JSON.parse(localStorage.galigo));
+  const old = JSON.parse(
+    localStorage.galigoJourney || localStorage.galigo || "{}",
+  );
+  options.music = old.music !== false;
+  options.sound = old.sound !== false;
+  if (Number.isInteger(old.step) && old.step >= 0 && old.step <= finishLine) {
+    options.step = old.step;
+    options.started = !!old.started;
+    if (Array.isArray(old.piles))
+      options.piles = options.piles.map((empty, i) => {
+        const pile = old.piles[i];
+        return Array.isArray(pile) &&
+          pile.length === 24 &&
+          pile.every(
+            (p) =>
+              Array.isArray(p) && p.length === 3 && p.every(Number.isFinite),
+          )
+          ? pile
+          : empty;
+      });
+  }
 } catch {}
 const save = () => {
   try {
-    localStorage.galigo = JSON.stringify(options);
+    localStorage.galigoJourney = JSON.stringify(options);
   } catch {}
 };
+let stage = journey(options.step);
 const bg = new Audio("/play.mp3");
 bg.preload = "auto";
 bg.loop = true;
-let ctx,
-  volume,
-  start = 0,
-  rig,
-  frame,
-  timer;
+let ctx, volume, frame, timer;
 function audio() {
   ctx ??= new (window.AudioContext || window.webkitAudioContext)();
   ctx.resume();
@@ -545,12 +558,14 @@ for (const b of document.querySelectorAll(".audio")) {
     b.ariaPressed = options[b.id] = !options[b.id];
     save();
     audio();
-    if (!options.sound) stopVoice();
-    else if (b.id === "sound") say(2);
+    if (!options.sound) {
+      stopVoice();
+      stopEngine();
+    } else if (b.id === "sound") say(2);
   };
 }
 const output = document.querySelector("output");
-const action = document.querySelector("#action");
+
 const stars = document.querySelector("#stars");
 const reduced = matchMedia("(prefers-reduced-motion: reduce)");
 function burst(x, y, n) {
@@ -598,124 +613,13 @@ horn.onclick = () => {
     );
   burst(horn.offsetWidth, innerHeight * 0.18, 5);
 };
-for (const name of names) {
+for (const name of names.slice(0, 3)) {
   const star = new Image();
   star.src = "/star.svg";
   star.alt = "";
   stars.append(star);
 }
-function showStars() {
-  buttons.forEach((b, i) => {
-    const won = !!(options.stars & (1 << i));
-    b.classList.toggle("won", won);
-    stars.children[i].classList.toggle("won", won);
-    b.ariaLabel = names[i] + (won ? ", bintang didapat" : "");
-  });
-  stars.ariaLabel = stars.querySelectorAll(".won").length + " dari 5 bintang";
-}
-showStars();
-function cheer() {
-  const before = options.stars;
-  options.stars |= 1 << options.vehicle;
-  const complete = options.stars === 31 && before !== 31;
-  showStars();
-  burst(innerWidth / 2, innerHeight * 0.42, complete ? 30 : 10);
-  if (!reduced.matches)
-    stars.children[options.vehicle].animate(
-      [
-        { transform: "scale(1)" },
-        { transform: "scale(1.6) rotate(20deg)" },
-        { transform: "scale(1)" },
-      ],
-      550,
-    );
-
-  options.carrying = false;
-  save();
-  explore();
-  output.textContent = complete ? "Rumah kita sudah jadi!" : "⭐ Keren!";
-  say(complete ? 5 : 4);
-  timer = setTimeout(() => (output.textContent = ""), 2050);
-}
-let sim,
-  progress = 0,
-  lastHit = 0,
-  shake = 0,
-  follow = 0;
-const home = new T.Vector3();
-function impact(speed) {
-  const now = performance.now();
-  if (now - lastHit < 90) return;
-  lastHit = now;
-  shake = Math.min(0.068, speed * 0.012);
-  if (ctx) tone(90 + speed * 25, 39, 0.17, "triangle");
-}
-function draw(t = 0) {
-  const i = options.vehicle,
-    { root, tool, target, arm, scoop } = rig;
-  const elapsed = (Math.max(0, t - progress) * duration) / 1000;
-  {
-    if (!sim || t < progress) sim = simulation(i, impact);
-    sim.advance(t);
-    sim.bodies.forEach((body, j) => {
-      const obj = target.children[j];
-      obj.visible = body.position.y > 0;
-      obj.position.copy(body.position);
-      obj.quaternion.copy(body.quaternion);
-    });
-  }
-  progress = t;
-  const motion = stroke(t);
-  const focus = [0.34, -0.86, -0.42, 1.06, 0.55][i];
-  follow = T.MathUtils.damp(follow, focus * motion, 6, elapsed);
-  shake *= Math.exp(-elapsed * 12);
-  camera.position.copy(home);
-  if (!reduced.matches) {
-    camera.position.x += follow;
-    camera.position.y += Math.sin(t * 220) * shake;
-    camera.position.z -= motion * 0.57;
-  }
-  if (i === 0) {
-    const pose = excavator(t);
-    tool.rotation.z = pose.boom;
-    arm.rotation.z = pose.stick;
-    scoop.rotation.z = pose.curl - pose.boom - pose.stick;
-  } else if (i === 1) tool.rotation.z = 0.94 * motion;
-  else if (i === 2) {
-    const a = 0.48 * motion;
-    tool.rotation.z = a;
-    const load = sim.bodies[0].position;
-    const dx = load.x - (-0.96 + 3.09 * Math.cos(a) - 1.93 * Math.sin(a));
-    const dy = load.y - (1.81 + 3.09 * Math.sin(a) + 1.93 * Math.cos(a));
-    arm.rotation.z = Math.atan2(dx, -dy) - a;
-    arm.scale.y = Math.hypot(dx, dy) / 2.6;
-  } else if (i === 3) root.position.x = -2 + 2.55 * motion;
-  renderer.render(scene, camera);
-}
-function select(i) {
-  drag = null;
-  output.textContent = "";
-  action.classList.remove("busy");
-  action.ariaLabel = [
-    "Gali pasir",
-    "Tuang pasir",
-    "Angkat balok",
-    "Dorong bata",
-    "Semprot air",
-  ][i];
-
-  cancelAnimationFrame(frame);
-  start = 0;
-  options.vehicle = i;
-  rig = rigs[i];
-  sim = null;
-  follow = shake = 0;
-  rigs.forEach(({ root, target }, j) => {
-    root.visible = target.visible = i === j;
-    buttons[j].ariaPressed = i === j;
-  });
-  draw();
-}
+for (const i of order) nav.append(buttons[i]);
 // The yard uses miniature copies so switching jobs never moves the parked fleet.
 const yard = group(scene),
   player = group(yard, 0, 0, 0);
@@ -746,30 +650,52 @@ for (const [i, [x, z]] of parking.entries()) {
 batch(fleet);
 const house = group(yard, 0, 0, -3.8);
 box(house, 0xc18646, 0, 0.04, 0, 3.65, 0.09, 2.7, 0.04);
-const floors = Array.from({ length: 5 }, () => group(house));
-box(floors[0], steel, 0, 0.18, 0, 3.37, 0.32, 2.43, 0.06);
+const parts = Array.from({ length: 3 }, () => group(house));
+box(parts[0], 0x949da4, 0, 0.16, 0, 3.36, 0.32, 2.43, 0.04);
+box(parts[1], 0xffda86, 0, 0.775, 0, 3.1, 1.55, 2.28);
+box(parts[1], 0x168ba7, 0, 0.62, 1.155, 0.65, 1.24, 0.09, 0.04);
+oval(parts[1], yellow, 0.21, 0.61, 1.23, 0.06, 0.06, 0.06);
 for (const side of [-1, 1]) {
-  box(floors[1], 0xffd472, side * 1.42, 1, 0, 0.22, 1.53, 2.2);
-  box(floors[2], glass, side * 0.92, 1.1, 1.11, 0.66, 0.69, 0.11);
-  box(floors[2], white, side * 0.92, 1.1, 1.18, 0.05, 0.7, 0.05);
-  box(floors[3], red, side * 0.86, 2.09, 0, 2.02, 0.19, 2.83, 0.05).rotation.z =
-    -side * 0.43;
+  box(parts[1], white, side * 0.94, 0.92, 1.15, 0.84, 0.83, 0.095);
+  box(parts[1], glass, side * 0.94, 0.92, 1.21, 0.7, 0.68, 0.03);
+  box(parts[1], white, side * 0.94, 0.92, 1.24, 0.045, 0.7, 0.03);
+  box(parts[1], white, side * 0.94, 0.92, 1.24, 0.7, 0.045, 0.03);
+  box(parts[1], white, side * 1.55, 0.8, 0, 0.06, 0.88, 1.06);
+  box(parts[1], glass, side * 1.59, 0.8, 0, 0.04, 0.71, 0.89);
+  box(parts[2], red, side * 0.88, 0.4, 0, 1.98, 0.17, 2.84, 0.04).rotation.z =
+    -side * 0.42;
 }
-box(floors[1], 0xffe6a1, 0, 1, 0, 2.85, 1.5, 2.15);
-box(floors[2], 0x1d9daa, 0, 0.92, 1.11, 0.72, 1.2, 0.13);
-box(floors[4], 0xa25139, 1.08, 2.39, -0.57, 0.44, 0.94, 0.45);
-for (const x of [-1.4, 1.4])
-  oval(floors[4], 0x60ad29, x, 0.32, 1.32, 0.46, 0.46, 0.45);
+const gable = new T.Shape();
+gable.moveTo(-1.6, 0);
+gable.lineTo(0, 0.74);
+gable.lineTo(1.6, 0);
+mesh(
+  parts[2],
+  new T.ExtrudeGeometry(gable, { depth: 2.31, bevelEnabled: false }),
+  0xffe6ad,
+  0,
+  0,
+  -1.155,
+);
+box(parts[2], 0xa25139, 1, 0.65, -0.51, 0.39, 0.92, 0.4);
+for (let j = 0; j < 3; j++) parts[j].position.y = 0.12 + ground[j];
+const bed = group(house);
+box(bed, 0x85512d, 0, 0.06, 0, 3.6, 0.12, 2.62);
+const gravelBed = group(house);
+for (let i = 0; i < 24; i++)
+  mesh(gravelBed, rock, steel, 0, 0, 0).scale.setScalar(0.205);
+const baseLayer = box(house, steel, 0, 0.105, 0, 3.6, 0.07, 2.62);
+const pit = group(house);
 for (let j = 0; j < 4; j++)
   box(
-    house,
+    pit,
     white,
-    (j % 2 ? 1 : -1) * 1.7,
-    0.34,
-    j < 2 ? 1.26 : -1.26,
-    0.11,
-    0.68,
-    0.11,
+    j % 2 ? 1.73 : -1.73,
+    0.32,
+    j < 2 ? 1.23 : -1.23,
+    0.1,
+    0.65,
+    0.1,
   );
 const limbs = [];
 for (const s of [-1, 1]) {
@@ -798,11 +724,6 @@ mesh(
 oval(player, yellow, 0, 1.85, 0, 0.62, 0.45, 0.59);
 box(player, 0xffce19, 0, 1.82, 0.08, 1.32, 0.14, 1.29, 0.07);
 box(player, 0xffcd29, 0, 2.1, 0, 0.2, 0.44, 1, 0.1);
-const parcel = group(player, 0, 0.88, 0.56);
-box(parcel, 0xb9722c, 0, 0, 0, 0.83, 0.68, 0.65, 0.04);
-box(parcel, 0xffdf7d, 0, 0, 0, 0.18, 0.7, 0.67);
-box(parcel, 0xffdf7d, 0, 0, 0, 0.84, 0.12, 0.67);
-const delivery = document.querySelector("#delivery");
 const marker = mesh(
   yard,
   new T.RingGeometry(0.29, 0.37, 24),
@@ -815,58 +736,375 @@ marker.rotation.x = -Math.PI / 2;
 marker.visible = false;
 const mapCamera = new T.PerspectiveCamera(39, 1, 0.1, 90);
 const canvas = renderer.domElement;
-const steps = document.querySelector("#steps");
-const back = document.querySelector("#back");
-let exploring = true,
+const $ = (id) => document.getElementById(id);
+const reset = $("confirm"),
+  win = $("finish"),
+  guide = $("guide"),
+  fill = $("fill");
+const road = group(scene);
+box(road, 0xa46939, 0, 0.008, 0, 32, 0.034, 6.8);
+for (let x = -15; x <= 15; x += 2) {
+  for (const s of [-1, 1]) {
+    box(road, white, x, 0.04, s * 3.2, 1.1, 0.02, 0.13);
+    if (x % 4 === 1) cyl(road, red, x, 0.34, s * 3.65, 0.13, 0.7);
+  }
+  for (const s of [-1, 1])
+    bar(
+      road,
+      0xffda6c,
+      x,
+      0.06,
+      x + 0.42,
+      0.06,
+      s * 0.2,
+      0.09,
+      0.18,
+    ).rotation.y = s * 0.72;
+}
+for (let i = 0; i < 12; i++)
+  box(
+    road,
+    i % 2 ? white : black,
+    11,
+    0.055,
+    i * 0.54 - 2.97,
+    0.47,
+    0.03,
+    0.54,
+  );
+batch(road);
+const endGate = group(road, 11, 0, -3.7);
+cyl(endGate, black, 0, 1.5, 0, 0.065, 3);
+for (let j = 0; j < 12; j++)
+  box(
+    endGate,
+    j % 2 === Math.floor(j / 4) % 2 ? white : black,
+    (j % 4) * 0.32 + 0.16,
+    2.95 - Math.floor(j / 4) * 0.32,
+    0,
+    0.32,
+    0.32,
+    0.05,
+  );
+const routeCargo = group(rigs[1].root);
+for (let j = 0; j < 24; j++)
+  mesh(
+    routeCargo,
+    rock,
+    steel,
+    -1.87 + (j % 6) * 0.45,
+    3.34,
+    Math.floor(j / 6) * 0.46 - 0.69,
+  ).scale.setScalar(0.235);
+const site = group(scene);
+const strips = [];
+for (let j = 0; j < 4; j++)
+  strips.push(box(site, 0xccaf88, 1.64 + j * 0.92, 0.1, 0, 0.91, 0.19, 2.54));
+const build = group(scene);
+const sections = parts.map((part, j) => {
+  const copy = part.clone();
+  copy.position.set(2.13, ground[j], -0.44);
+  build.add(copy);
+  return copy;
+});
+const hint = mesh(
+  yard,
+  new T.RingGeometry(1.97, 2.11, 40),
+  0x78f535,
+  0,
+  0.14,
+  0,
+);
+hint.rotation.x = -Math.PI / 2;
+const dancers = [];
+for (const [i, rig] of rigs.entries()) {
+  const puppet = group(scene);
+  const model = rig.root.clone();
+  model.visible = true;
+  model.position.set(0, 0, 0);
+  puppet.add(model);
+  const truck = i === 1 || i === 4;
+  const face = group(puppet, truck ? 1.19 : -0.25, 2.54, 1.07);
+  for (const x of [-0.27, 0.27]) {
+    oval(face, white, x, 0.16, 0, 0.21, 0.27, 0.11);
+    oval(face, black, x + 0.03, 0.14, 0.09, 0.105, 0.15, 0.061);
+    oval(face, white, x, 0.2, 0.152, 0.036, 0.045, 0.018);
+  }
+  mesh(
+    face,
+    new T.TorusGeometry(0.23, 0.05, 7, 16, Math.PI),
+    black,
+    0,
+    -0.17,
+    0.09,
+  ).rotation.z = Math.PI;
+  batch(puppet);
+  puppet.visible = false;
+  dancers.push(puppet);
+}
+let mode,
+  rig,
+  index,
+  sim,
+  car,
   walkFrame,
   drag,
-  stage = 0,
-  welcomed = false;
-function paintMap() {
-  renderer.render(scene, mapCamera);
+  last,
+  accumulator = 0,
+  control = 0,
+  steer = 0,
+  spray = false,
+  settle = 0,
+  lastHit = 0;
+const homes = rigs.map((r) => r.root.position.x);
+const mast = group(rigs[2].base);
+box(mast, 0x2591ed, 0.64, 2.94, -0.44, 0.52, 2.54, 0.53, 0.09);
+box(mast, steel, 0.64, 3.15, -0.13, 0.2, 2.24, 0.1);
+const beacon = group(scene);
+const tower = Array.from({ length: 3 }, (_, j) =>
+  group(beacon, 2.13, ground[j], -0.44),
+);
+cyl(tower[0], steel, 0, 0.16, 0, 1.18, 0.32);
+cyl(tower[1], white, 0, 0.775, 0, 0.83, 1.55);
+cyl(tower[1], red, 0, 0.78, 0, 0.85, 0.49);
+cyl(tower[2], yellow, 0, 0.35, 0, 0.75, 0.7);
+mesh(tower[2], new T.ConeGeometry(1, 0.45, 16), red, 0, 0.76, 0);
+for (const side of [-1, 1])
+  box(tower[2], black, side * 0.63, 0.32, 0.4, 0.08, 0.65, 0.1);
+const littleTower = beacon.clone();
+littleTower.position.set(-1.21, 0, 0.25);
+littleTower.scale.setScalar(0.57);
+const garden = strips.map((strip, j) => {
+  const plant = group(site, strip.position.x, 0.2, 0);
+  cyl(plant, 0x439942, 0, 0.46, 0, 0.06, 0.96);
+  oval(plant, 0x6cca35, 0.14, 0.49, 0, 0.23, 0.1, 0.11);
+  oval(plant, 0x6cca35, -0.13, 0.32, 0, 0.2, 0.11, 0.11);
+  const top = group(plant, 0, 1, 0);
+  for (let k = 0; k < 5; k++)
+    oval(
+      top,
+      0xff6c86,
+      0.24 * Math.sin(k * 1.257),
+      0.24 * Math.cos(k * 1.257),
+      0,
+      0.17,
+      0.17,
+      0.14,
+    );
+  oval(top, yellow, 0, 0, 0.1, 0.17, 0.17, 0.16);
+  const carrot = mesh(
+    plant,
+    new T.ConeGeometry(0.24, 0.83, 12),
+    0xff771b,
+    0,
+    0.44,
+    0,
+  );
+  carrot.rotation.z = Math.PI;
+  const tree = group(plant);
+  oval(tree, 0x6ab839, 0, 1, 0, 0.52, 0.65, 0.51);
+  for (const x of [-0.26, 0.19])
+    oval(tree, red, x, 1 + x, 0.4, 0.15, 0.15, 0.14);
+  return { plant, top, carrot, tree };
+});
+const projects = group(yard, 0, 0.06, -3.8);
+projects.add(littleTower);
+const tiles = Array.from({ length: 3 }, (_, j) => {
+  const x = (j - 1) * 1.2;
+  const pond = oval(projects, 0x24bbf5, x, 0, 0, 0.92, 0.085, 1.16);
+  const path = box(projects, 0xe59a48, x, 0.09, 1.3, 1.19, 0.14, 0.58);
+  const plant = garden[j].plant.clone();
+  plant.position.set(x, 0.04, -1.06);
+  plant.scale.setScalar(0.9);
+  projects.add(plant);
+  return { pond, path, plant };
+});
+const duck = group(projects, 0.75, 0.19, 0);
+oval(duck, yellow, 0, 0.16, 0, 0.49, 0.31, 0.31);
+oval(duck, yellow, 0.31, 0.5, 0, 0.28, 0.28, 0.28);
+oval(duck, black, 0.37, 0.56, 0.24, 0.055, 0.065, 0.05);
+oval(duck, red, 0.56, 0.44, 0, 0.21, 0.07, 0.19);
+const pondFloor = oval(scene, 0x24bbf5, 2.48, 0.012, -0.44, 1.42, 0.042, 1.2);
+const depot = group(scene);
+const sack = group(depot, 0, 0, 0);
+for (let j = 0; j < 3; j++) {
+  const bale = box(
+    sack,
+    0xe1b680,
+    (j % 2) * 1.18,
+    0.26 + Math.floor(j / 2) * 0.51,
+    0,
+    1.1,
+    0.49,
+    0.82,
+    0.08,
+  );
+  box(sack, steel, bale.position.x, bale.position.y, 0, 0.15, 0.53, 0.84);
+}
+sack.position.set(-2.9, 0, -3.4);
+const sidePond = oval(depot, 0x24bbf5, -3, 0.01, -3.5, 2.2, 0.07, 1.44);
+const smallDuck = duck.clone();
+smallDuck.position.set(-3, 0.12, -3.47);
+depot.add(smallDuck);
+const viewTrees = group(depot);
+for (const x of [-4, -2.75, -1.5]) {
+  cyl(viewTrees, 0x7b4827, x, 0.62, -3, 0.15, 1.3);
+  oval(viewTrees, 0x74b72c, x, 1.59, -3, 0.76, 0.84, 0.7);
+}
+const roadView = group(scene, 11, 0, -4.85);
+const forms = group(scene);
+box(forms, 0x95512b, -4.08, 0.45, 0, 0.15, 0.9, 3.2);
+const rails = group(scene);
+for (const s of [-1, 1])
+  box(rails, 0x95512b, 2, 0.35, s * 1.58, 4.2, 0.7, 0.16);
+box(rails, 0x95512b, 4.14, 0.34, 0, 0.12, 0.68, 3.3);
+const workBase = box(scene, steel, 2.13, 0.018, -0.44, 3.58, 0.05, 2.5);
+const signColors = [sand, steel, 0xb85c21];
+function cargoMaterial() {
+  return material(stage.story === 5 ? steel : signColors[stage.part]);
+}
+const jobSign = $("chapter");
+const jobs = [
+  "Gali tanah",
+  "Tuang kerikil",
+  "Pasang fondasi",
+  "Ratakan kerikil",
+  "Basahi kerikil",
+];
+const directions = ["←", "↑", "↓", "→", "↔"];
+const voices = [20, 21, 24, 22, 23];
+function speakJob() {
+  if (mode === "drive") say(19);
+  else if (mode === "work")
+    say(
+      stage.story < 5
+        ? [51, 52, 54, 53, 23][index]
+        : voices[index] + (index === 2 ? stage.part : 0),
+    );
+}
+function label(arrow, text) {
+  guide.querySelector("b").textContent = arrow;
+  guide.querySelector("label").textContent = text;
+  fill.style.width = "0%";
+}
+function updateSite() {
+  const n = stage.job;
+  const lesson = stage.story < 5;
+  jobSign.textContent =
+    stories[stage.story][0] +
+    " · " +
+    stories[stage.story][1 + Math.min(stage.stars, 2)];
+  projects.visible = lesson && mode === "explore";
+  house.visible = !lesson;
+  duck.visible = options.step >= 3;
+  littleTower.children.forEach((p, j) => (p.visible = options.step > 12 + j));
+  tiles.forEach(({ pond, path, plant }, j) => {
+    pond.visible = options.step > j;
+    path.visible = options.step > 3 + j;
+    path.scale.y = options.step > 6 + j ? 0.14 : 0.27;
+    plant.visible = options.step > 9 + j;
+    plant.children.slice(-3).forEach((obj, k) => (obj.visible = k === j));
+  });
+  Array.from(stars.children).forEach((star, j) =>
+    star.classList.toggle("won", j < stage.stars),
+  );
+  for (const [j, i] of order.entries()) {
+    const b = buttons[i];
+    b.disabled = j !== n;
+    b.classList.toggle("won", j < n);
+    b.ariaPressed = j === n;
+
+    pads[i].children[1].material = material(j < n ? 0x60ad29 : 0xf4ac44);
+    if (j === n) hint.position.set(parking[i][0], 0.15, parking[i][1]);
+  }
+  stars.ariaLabel = stage.stars + " dari 3 bintang";
+  hint.visible = n < 5;
+  bed.visible = n > 0;
+  pit.visible = n < 5;
+  gravelBed.visible = n === 2;
+  gravelBed.children.forEach((m, j) => {
+    const [x, y, z] = options.piles[3][j] || [1, 0.24, 0];
+    m.position.set((x - 2.38) * 0.83, y, z * 0.8);
+  });
+  baseLayer.visible = n >= 3;
+  baseLayer.material = material(n >= 4 ? black : steel);
+  parts.forEach((p, j) => (p.visible = n === 5 || j < stage.part));
+}
+let engine;
+function startEngine() {
+  if (!options.sound || engine) return;
+  const node = ctx.createOscillator(),
+    gain = ctx.createGain();
+  node.type = "triangle";
+  node.frequency.value = 54;
+  gain.gain.value = 0.0001;
+  gain.gain.linearRampToValueAtTime(0.085, ctx.currentTime + 0.16);
+  node.connect(gain).connect(ctx.destination);
+  node.start();
+  engine = { node, gain };
+}
+function stopEngine() {
+  if (!engine) return;
+  engine.gain.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.04);
+  engine.node.stop(ctx.currentTime + 0.22);
+  engine = null;
+}
+function release() {
+  stopEngine();
+  drag = null;
+  steer = 0;
+  spray = false;
+  if (mode === "drive") control = 0;
+}
+function switchMode(next) {
+  cancelAnimationFrame(frame);
+  cancelAnimationFrame(walkFrame);
+  clearTimeout(timer);
+  release();
+  mode = next;
+  document.body.className = next;
+  document.body.dataset.step = options.step;
+  output.textContent = "";
+  yard.visible = next === "explore" || next === "finish";
+  fleet.visible = player.visible = next === "explore";
+  pads.forEach((p) => (p.visible = next === "explore"));
+  marker.visible = false;
+  roadView.visible = road.visible = next === "drive";
+  depot.visible = forms.visible = rails.visible = workBase.visible = false;
+  site.visible =
+    build.visible =
+    beacon.visible =
+    mast.visible =
+    pondFloor.visible =
+      false;
+  props.visible = next === "work" && stage.story === 5;
+  dancers.forEach((p) => (p.visible = next === "finish"));
+  for (const r of rigs) r.root.visible = r.target.visible = false;
+  control = settle = accumulator = 0;
+  last = performance.now();
 }
 function explore() {
-  cancelAnimationFrame(frame);
-  clearTimeout(timer);
-  output.textContent = "";
-  start = 0;
-  drag = null;
-  exploring = true;
-  document.body.className = options.carrying ? "explore delivery" : "explore";
-  props.visible = false;
-  parcel.visible = !!options.carrying;
-  for (const { arm } of limbs) arm.rotation.x = options.carrying ? -1.2 : 0;
-  yard.visible = true;
-  rigs.forEach(({ root, target }, i) => {
-    root.visible = target.visible = false;
-    buttons[i].ariaPressed = false;
-    pads[i].children[1].material = mats.get(
-      options.stars & (1 << i) ? 0x60ad29 : 0xf4ac44,
-    );
-  });
-  const count = stars.querySelectorAll(".won").length;
-  floors.forEach((part, i) => (part.visible = i < count));
-  marker.visible = false;
-  paintMap();
+  switchMode("explore");
+  updateSite();
+  if (stage.job === 5) return celebrate();
+  player.rotation.y = player.position.y = 0;
+  for (const { leg, arm } of limbs) leg.rotation.x = arm.rotation.x = 0;
+  renderer.render(scene, mapCamera);
 }
 function walk(x, z, job) {
+  if (mode !== "explore") return;
+  clearTimeout(timer);
+  output.textContent = "";
   cancelAnimationFrame(walkFrame);
   audio();
-  if (!welcomed) {
-    say(options.carrying ? 12 : 0);
-    welcomed = true;
-  }
   const from = player.position.clone();
   const distance = Math.hypot(x - from.x, z - from.z);
   player.rotation.y = Math.atan2(x - from.x, z - from.z);
-  marker.position.set(x, 0.042, z);
+  marker.position.set(x, 0.04, z);
   marker.visible = true;
   const begin = performance.now();
   function move(now) {
-    const t = Math.min(
-      1,
-      Math.max(0, (now - begin) / Math.max(220, distance * 201)),
-    );
+    const t = clamp((now - begin) / Math.max(250, distance * 220));
     const phase = t * distance * 4;
     player.position.set(
       from.x + (x - from.x) * t,
@@ -875,46 +1113,30 @@ function walk(x, z, job) {
     );
     for (const { arm, leg, s } of limbs) {
       leg.rotation.x = t === 1 ? 0 : s * 0.61 * Math.sin(phase);
-      arm.rotation.x = options.carrying ? -1.2 : -leg.rotation.x;
+      arm.rotation.x = -leg.rotation.x;
     }
     if (t === 1) {
       marker.visible = false;
       player.position.y = player.rotation.y = 0;
-      if (job === -1) {
-        cheer();
-        return;
-      }
-      if (job !== undefined) {
-        props.visible = true;
-        exploring = false;
-        yard.visible = false;
-        document.body.className = "work";
-        stage = 0;
-        select(job);
-        updateSteps();
-        say(6 + job);
-        return;
-      }
+      if (job !== undefined) return depart(job);
     }
-    paintMap();
+    renderer.render(scene, mapCamera);
     if (t < 1) walkFrame = requestAnimationFrame(move);
   }
   walkFrame = requestAnimationFrame(move);
 }
-function deliver() {
-  walk(0, -1.98, -1);
-}
-delivery.onclick = deliver;
 function visit(i) {
+  if (i !== order[stage.job]) {
+    audio();
+    say(46 + stage.job);
+    const b = buttons[order[stage.job]];
+    b.animate([{ scale: 1 }, { scale: 1.18 }, { scale: 1 }], 500);
+    return;
+  }
   const [x, z] = parking[i];
   walk(x * 0.69, z + (z < 0 ? 1.74 : -1.8), i);
 }
 buttons.forEach((b, i) => (b.onclick = () => visit(i)));
-back.onclick = () => {
-  audio();
-  explore();
-  say(11);
-};
 function navigate(e) {
   const ray = new T.Raycaster();
   ray.setFromCamera(
@@ -934,162 +1156,426 @@ function navigate(e) {
       Math.hypot(x - point.x, z - point.z) < 2 ||
       ray.ray.intersectsSphere(new T.Sphere(new T.Vector3(x, 1.12, z), 1.35)),
   );
-  if (options.carrying && Math.abs(point.x) < 2.4 && point.z < -1.9)
-    return deliver();
-  if (job >= 0) {
-    if (options.carrying) {
-      audio();
-      say(12);
-      return;
-    }
-    return visit(job);
-  }
-  const depth = Math.abs(point.x) < 2.1 ? -1.93 : -5.35;
+  if (job >= 0) return visit(job);
   walk(
     T.MathUtils.clamp(point.x, -7.3, 7.3),
-    T.MathUtils.clamp(point.z, depth, 4.45),
+    T.MathUtils.clamp(point.z, Math.abs(point.x) < 2.1 ? -1.93 : -5.35, 4.45),
   );
 }
-const milestones = [
-  [0.32, 0.58, 1],
-  [0.21, 0.42, 1],
-  [0.25, 0.48, 1],
-  [0.21, 0.36, 1],
-  [0.28, 0.56, 1],
-];
-function updateSteps() {
-  steps.children[0].textContent = [
-    ["Gali", "Angkat", "Tuang"],
-    ["Naikkan", "Tuang", "Turunkan"],
-    ["Angkat", "Ayun", "Turunkan"],
-    ["Maju", "Dorong", "Mundur"],
-    ["Semprot", "Bidik", "Siram"],
-  ][options.vehicle][stage];
-  Array.from(steps.querySelectorAll("i")).forEach((dot, j) =>
-    dot.classList.toggle("done", j < stage),
-  );
-  action.ariaLabel = steps.children[0].textContent;
-}
-
-steps.onclick = () => {
-  audio();
-  say(
-    stage === 0
-      ? 6 + options.vehicle
-      : [
-          [13, 14],
-          [14, 15],
-          [16, 15],
-          [9, 17],
-          [18, 18],
-        ][options.vehicle][stage - 1],
-  );
-};
-function play(offset = progress) {
-  audio();
-  if (start || drag || stage === 3 || exploring) return;
-  const end = milestones[options.vehicle][stage];
-  action.classList.add("busy");
-  output.textContent = "";
-  start = performance.now();
-  tone(58 + options.vehicle * 10, 145, 0.75, "triangle");
-  if (options.sound) {
-    const noise = ctx.createBufferSource(),
-      filter = ctx.createBiquadFilter(),
-      gain = ctx.createGain();
-    noise.buffer = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
-    const samples = noise.buffer.getChannelData(0);
-    for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
-    const now = ctx.currentTime;
-    filter.type = "bandpass";
-    filter.frequency.value = [310, 190, 750, 140, 3300][options.vehicle];
-    filter.frequency.linearRampToValueAtTime(
-      filter.frequency.value * 1.8,
-      now + 1.3,
-    );
-    gain.gain.value = 0.001;
-    gain.gain.linearRampToValueAtTime(0.16, now + 0.25);
-    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.86);
-    noise.connect(filter).connect(gain).connect(ctx.destination);
-    noise.start();
+function depart(i) {
+  switchMode("drive");
+  index = i;
+  rig = rigs[i];
+  car = { x: 0, z: 0, speed: 0, heading: 0 };
+  rig.root.visible = true;
+  rig.target.position.x = 0;
+  rig.tool.rotation.z = 0;
+  if (i === 2) rig.tool.position.y = 1.81;
+  if (rig.arm) {
+    rig.arm.rotation.z = 0;
+    rig.arm.scale.y = 1;
   }
-  function animate(now) {
-    const t = Math.min(end, offset + Math.max(0, now - start) / duration);
-    draw(t);
-    if (t < end) frame = requestAnimationFrame(animate);
+  if (rig.scoop) rig.scoop.rotation.z = 0;
+  roadView.clear();
+  const destination = stage.story === 5 ? house : projects;
+  const view = destination.clone();
+  view.position.set(0, 0, 0);
+  view.scale.setScalar(1.2);
+  roadView.add(view);
+  routeCargo.visible = true;
+  routeCargo.children.forEach((m) => (m.material = cargoMaterial()));
+  label("→", "Geser dan tahan");
+  speakJob();
+  frame = requestAnimationFrame(loop);
+}
+function impact(speed) {
+  if (performance.now() - lastHit < 110) return;
+  lastHit = performance.now();
+  if (ctx) tone(90 + speed * 18, 42, 0.12, "triangle");
+}
+function work() {
+  switchMode("work");
+  rig.root.visible = rig.target.visible = true;
+  rig.root.position.set(homes[index], 0, 0);
+  rig.root.rotation.y = 0;
+  routeCargo.visible = false;
+  depot.visible = true;
+  sidePond.visible = smallDuck.visible = stage.story === 0 || stage.story === 4;
+  viewTrees.visible = stage.story === 3;
+  sack.visible = stage.story === 1 || stage.story === 2 || stage.story === 5;
+  forms.visible = index === 1;
+  rails.visible = index === 3;
+  workBase.visible = index === 2;
+  site.visible = index === 4;
+  mast.visible = index === 2;
+  pondFloor.visible = index === 0 && stage.story === 0;
+  build.visible = index === 2 && stage.story === 5;
+  beacon.visible = index === 2 && stage.story === 4;
+  tower.forEach((p, j) => {
+    p.visible = j <= stage.part;
+    p.position.y = ground[j];
+  });
+  garden.forEach(({ plant, top, carrot, tree }) => {
+    plant.visible = stage.story === 3;
+    top.visible = stage.part === 0;
+    carrot.visible = stage.part === 1;
+    tree.visible = stage.part === 2;
+  });
+  if (index === 1 || index === 3) {
+    rig.target.children.forEach((m) => (m.material = cargoMaterial()));
+  }
+  sections.forEach((p, j) => {
+    p.visible = j <= stage.part;
+    p.position.y = ground[j];
+  });
+  sim = simulation(
+    index,
+    impact,
+    stage.part,
+    options.piles[stage.story === 5 ? 3 : stage.part],
+  );
+  label(
+    directions[index],
+    stage.story < 5
+      ? stories[stage.story][1 + stage.part]
+      : index === 2
+        ? ["Fondasi", "Dinding", "Atap"][stage.part]
+        : jobs[index],
+  );
+  speakJob();
+  frame = requestAnimationFrame(loop);
+}
+function paintWork() {
+  const { root, target, arm, tool, scoop } = rig;
+  const u = sim.position;
+  if (index !== 2)
+    sim.bodies.forEach((b, j) => {
+      const obj = target.children[j];
+      obj.visible = b.position.y > 0;
+      obj.position.copy(b.position);
+      obj.quaternion.copy(b.quaternion);
+    });
+  if (index === 0) {
+    pondFloor.scale.x = 0.21 + 1.21 * clamp(sim.progress);
+    const pose = excavator(0.78 * u);
+    tool.rotation.z = pose.boom;
+    arm.rotation.z = pose.stick;
+    scoop.rotation.z = pose.curl - pose.boom - pose.stick;
+  } else if (index === 1) tool.rotation.z = u * 1.04;
+  else if (index === 3) {
+    root.position.x = -2 + u * 2.55;
+    rig.wheels.forEach((w) => (w.rotation.z = -u * 7.5));
+  } else if (index === 4) {
+    garden.forEach(({ plant }, j) =>
+      plant.scale.setScalar(0.08 + (0.92 * sim.wet[j]) / 5),
+    );
+    strips.forEach(
+      (p, j) =>
+        (p.material = material(
+          sim.wet[j] >= 5 ? 0x226186 : sim.wet[j] ? steel : 0xccaf88,
+        )),
+    );
+  } else {
+    const part = stage.part;
+    const y = sim.bodies[0].position.y - heights[part] / 2;
+    (stage.story === 4 ? tower : sections)[part].position.y = y;
+    tool.position.y = 4.07;
+    arm.scale.y = (6 - y - heights[part]) / 2.18;
+  }
+  const distance = Math.max(1, 1.24 / camera.aspect) * (index === 2 ? 1.42 : 1);
+  camera.position.set(3.6, 5.8, 13).multiplyScalar(distance);
+  camera.lookAt(0, index === 2 ? 2.62 : 1.68, 0);
+  fill.style.width = 100 * clamp(sim.progress) + "%";
+}
+function paintDrive() {
+  if (engine)
+    engine.node.frequency.setTargetAtTime(
+      55 + Math.abs(car.speed) * 13,
+      ctx.currentTime,
+      0.035,
+    );
+  const x = car.x - 11;
+  rig.root.position.set(x, 0.045, car.z);
+  rig.root.rotation.y = -car.heading;
+  rig.wheels.forEach(
+    (w) => (w.rotation.z = -car.x / (index === 1 || index === 4 ? 0.59 : 0.34)),
+  );
+  const scale = Math.max(1, 1.25 / camera.aspect);
+  camera.position.set(x + 5 * scale, 6 * scale, 14 * scale + car.z * 0.38);
+  camera.lookAt(x + 1.6, 1.42, car.z * 0.38);
+  fill.style.width = (100 * car.x) / 22 + "%";
+}
+function complete() {
+  if (index === 1) {
+    options.piles[stage.story === 5 ? 3 : stage.part] = sim.bodies.map((b) => [
+      4.65 + b.position.x,
+      b.position.y,
+      T.MathUtils.clamp(b.position.z, -1.28, 1.28),
+    ]);
+  }
+  const previous = stage;
+  options.step++;
+  stage = journey(options.step);
+  save();
+  burst(innerWidth * 0.5, innerHeight * 0.45, 14);
+  if (stage.story === 5 && stage.job === 4 && previous.job === 4) return work();
+  explore();
+  if (stage.job === 5) return;
+  if (previous.story !== stage.story) {
+    say(stage.story === 5 ? 45 : 44);
+    $("unlocked").textContent = stories[stage.story][0];
+    $("unlock").showModal();
+    confetti();
+  } else {
+    const earned = previous.stars < stage.stars;
+    say(earned ? [4, 1, 3, 2][options.step % 4] : 28);
+    output.textContent = earned ? "⭐ Keren!" : "Hebat!";
+    timer = setTimeout(() => {
+      output.textContent = "";
+      if (mode === "explore") promptStory();
+    }, 2450);
+  }
+}
+function loop(now) {
+  if (reset.open || document.hidden) return;
+  const dt = Math.min(0.12, Math.max(0, (now - last) / 1000));
+  last = now;
+  accumulator += dt;
+  while (accumulator >= stepTime) {
+    accumulator -= stepTime;
+    if (mode === "drive") drive(car, control, steer);
     else {
-      start = 0;
-      action.classList.remove("busy");
-      stage++;
-      if (stage === 3) {
-        options.carrying = true;
-        save();
-        explore();
-        say(12);
-        burst(innerWidth / 2, innerHeight * 0.48, 8);
-      } else {
-        updateSteps();
-        say(stage === 1 ? 1 : 2);
-        burst(innerWidth / 2, innerHeight * 0.51, 5);
-      }
+      sim.step(control, spray);
+      if (sim.done || settle > 0) settle += stepTime;
     }
   }
-  frame = requestAnimationFrame(animate);
+  if (mode === "drive") {
+    paintDrive();
+    if (car.x >= 21.98) return work();
+  } else {
+    paintWork();
+    if (settle > 0.65) return complete();
+  }
+  renderer.render(scene, camera);
+  frame = requestAnimationFrame(loop);
 }
-document.querySelector("#action").onclick = () => play();
-
-canvas.onpointerdown = (e) => {
-  if (!e.isPrimary) return;
-  if (exploring) return navigate(e);
-  if (start || stage === 3) return;
+function pointerDown(e) {
+  if (!e.isPrimary || reset.open || win.open) return;
   audio();
-  canvas.setPointerCapture(e.pointerId);
-  drag = { x: e.clientX, y: e.clientY, base: progress, t: progress };
+  if (mode === "explore") return navigate(e);
+  if (mode === "finish") return win.showModal();
+  if (mode === "landing") return;
+  e.currentTarget.setPointerCapture(e.pointerId);
+  drag = { x: e.clientX, y: e.clientY, origin: control, moved: false };
+}
+function pointerMove(e) {
+  if (!drag || !e.isPrimary || settle > 0) return;
+  const dx = e.clientX - drag.x,
+    dy = e.clientY - drag.y;
+  const unit = Math.min(innerWidth, innerHeight);
+  if (!drag.moved && Math.hypot(dx, dy) < 8) return;
+  if (!drag.moved) startEngine();
+  drag.moved = true;
+  if (mode === "drive") {
+    control = T.MathUtils.clamp(dx / (unit * 0.18), -1, 1);
+    steer = T.MathUtils.clamp(dy / (unit * 0.23), -1, 1);
+  } else {
+    const movement = [-dx, -dy, dy, dx, dx][index];
+    control = clamp(drag.origin + movement / (unit * 0.37));
+    spray = index === 4;
+  }
+}
+// A released pointer stops the engine. Gravity continues on the physics clock.
+for (const el of [canvas, guide]) {
+  el.onpointerdown = pointerDown;
+  el.onpointermove = pointerMove;
+  el.onpointerup = (e) => {
+    if (!e.isPrimary) return;
+    if (drag && !drag.moved) speakJob();
+    release();
+  };
+  el.onpointercancel = el.onlostpointercapture = (e) => {
+    if (e.isPrimary) release();
+  };
+}
+$("back").onclick = () => {
+  audio();
+  explore();
+  promptStory();
 };
-canvas.onpointermove = (e) => {
-  if (!drag || !e.isPrimary) return;
-  const distance = Math.hypot(e.clientX - drag.x, e.clientY - drag.y);
-  drag.t = Math.max(
-    drag.t,
-    Math.min(
-      milestones[options.vehicle][stage],
-      drag.base + distance / (innerHeight * 1.1),
-    ),
+function resume() {
+  if (document.hidden || reset.open) return;
+  if (ctx) audio();
+  last = performance.now();
+  cancelAnimationFrame(frame);
+  if (mode === "drive" || mode === "work") frame = requestAnimationFrame(loop);
+  else if (mode === "finish") dance(last);
+}
+$("reset").onclick = () => {
+  release();
+  stopVoice();
+  cancelAnimationFrame(walkFrame);
+  cancelAnimationFrame(frame);
+  reset.showModal();
+};
+$("cancel").onclick = () => reset.close();
+reset.onclose = resume;
+function restart() {
+  if (win.open) win.close();
+  if (reset.open) reset.close();
+  document.querySelectorAll(".confetti,.spark").forEach((el) => el.remove());
+  audio();
+  options.step = 0;
+  stage = journey(0);
+  options.started = true;
+  options.piles = [[], [], [], []];
+  save();
+  player.position.set(0, 0, 0);
+  explore();
+  say(29);
+}
+$("restart").onclick = $("newGame").onclick = restart;
+$("view").onclick = () => win.close();
+function confetti() {
+  if (reduced.matches) return;
+  for (let j = 0; j < 95; j++) {
+    const paper = document.createElement("i");
+    paper.className = "confetti";
+    paper.style.left = Math.random() * 100 + "%";
+    paper.style.background = [
+      "#ff315d",
+      "#ffdc22",
+      "#25aeff",
+      "#8af33c",
+      "#b265ff",
+    ][j % 5];
+    document.body.append(paper);
+    paper.animate(
+      [
+        { transform: "rotate(0)" },
+        {
+          transform:
+            "translate(" +
+            (Math.random() - 0.5) * 28 +
+            "vw,110vh) rotate(720deg) rotateX(500deg)",
+        },
+      ],
+      { duration: 2300 + Math.random() * 2200, delay: Math.random() * 1550 },
+    ).onfinish = () => paper.remove();
+  }
+}
+function dance(now) {
+  if (mode !== "finish") return;
+  const scale = Math.max(1, 1.32 / camera.aspect);
+  camera.position.set(0, 7.6 * scale, 12.75 * scale - 2);
+  camera.lookAt(0, 0.74, -2);
+  dancers.forEach((p, j) => {
+    const t = reduced.matches ? 0 : now * 0.006 + j * 1.8;
+    const side = j % 2 ? 1 : -1;
+    const row = Math.floor(j / 2);
+    p.scale.setScalar(0.38);
+    p.rotation.y = side < 0 ? 0.12 : -0.13;
+    p.rotation.z = 0.106 * Math.sin(t);
+    p.position.set(
+      side * (4.22 - row * 0.53),
+      0.18 + 0.38 * Math.abs(Math.sin(t)),
+      row * (side === 1 ? 3.88 : 2.65) - 3.1,
+    );
+  });
+  renderer.render(scene, camera);
+  if (!reduced.matches) frame = requestAnimationFrame(dance);
+}
+function celebrate() {
+  switchMode("finish");
+  dance(performance.now());
+  win.showModal();
+  confetti();
+  if (ctx) say(5);
+}
+function paintLanding() {
+  const scale = Math.max(1, 1.4 / camera.aspect);
+  camera.position.set(3.5, 5.4, 13).multiplyScalar(scale);
+  camera.lookAt(0, 1.5, 0);
+  const hero = rigs[0];
+  hero.root.visible = true;
+  hero.root.position.set(camera.aspect > 1 ? 0.8 : -1.42, 0, 0);
+  hero.tool.rotation.z = 0;
+  hero.arm.rotation.z = 0.19;
+  hero.scoop.rotation.z = -0.19;
+  hero.target.visible = true;
+  hero.target.position.x = hero.root.position.x - homes[0];
+  const m = simulation(0);
+  hero.target.children.forEach((mesh, i) =>
+    mesh.position.copy(m.bodies[i].position),
   );
-  draw(drag.t);
+  renderer.render(scene, camera);
+}
+function landing() {
+  switchMode("landing");
+  stopVoice();
+  $("continue").disabled = !options.started;
+  $("cards").replaceChildren();
+  stories.forEach(([name], j) => {
+    const tile = document.createElement("div");
+    const icon =
+      j === 5 ? new Image() : buttons[order[j]].firstChild.cloneNode();
+    if (j === 5) icon.src = "/house.svg";
+    icon.alt = "";
+    const count = stage.story > j ? 3 : j === stage.story ? stage.stars : 0;
+    tile.className =
+      j > stage.story ? "locked" : j === stage.story ? "here" : "";
+    tile.append(icon, name);
+    const rating = document.createElement("small");
+    rating.textContent =
+      j > stage.story ? "🔒" : "★".repeat(count) + "☆".repeat(3 - count);
+    tile.append(rating);
+    $("cards").append(tile);
+  });
+  paintLanding();
+}
+function promptStory() {
+  if (stage.story < 5) say(29 + options.step);
+  else if (stage.job < 5) say(46 + stage.job);
+}
+$("continue").onclick = () => {
+  audio();
+  explore();
+  promptStory();
 };
-canvas.onpointerup = canvas.onpointercancel = (e) => {
-  if (!drag || !e.isPrimary) return;
-  const offset = drag.t;
-  drag = null;
-  if (offset < 0.04) burst(e.clientX, e.clientY, 4);
-  play(offset);
+$("fresh").onclick = () => (options.step > 0 ? reset.showModal() : restart());
+$("menu").onclick = landing;
+$("next").onclick = () => {
+  $("unlock").close();
+  audio();
+  promptStory();
 };
+$("chapter").onclick = () => {
+  audio();
+  promptStory();
+};
+
 function resize() {
   renderer.setPixelRatio(Math.min(1, 1400 / innerWidth));
   renderer.setSize(innerWidth, innerHeight);
-  camera.aspect = innerWidth / innerHeight;
-  camera.position
-    .set(4, 5.45, 13)
-    .multiplyScalar(Math.max(1, 1.25 / camera.aspect));
-  home.copy(camera.position);
-  camera.lookAt(0, 1.64, 0);
+  camera.aspect = mapCamera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
-  mapCamera.aspect = camera.aspect;
   mapCamera.position
     .set(0, 15, 16)
     .multiplyScalar(Math.max(1, 1.2 / mapCamera.aspect));
   mapCamera.lookAt(0, 0, 0);
   mapCamera.updateProjectionMatrix();
-  if (exploring) paintMap();
-  else draw(progress);
+  if (mode === "explore") renderer.render(scene, mapCamera);
+  if (mode === "landing") paintLanding();
+  if (mode === "finish" && reduced.matches) dance(0);
 }
 window.onresize = resize;
 resize();
-explore();
+landing();
 document.onvisibilitychange = () => {
   if (document.hidden) {
     bg.pause();
     stopVoice();
-  } else if (ctx) audio();
+    release();
+    cancelAnimationFrame(frame);
+  } else resume();
 };

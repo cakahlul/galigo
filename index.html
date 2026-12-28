@@ -123,18 +123,6 @@
       width: 100%;
       pointer-events: none;
     }
-    #action {
-      background: linear-gradient(#99ea46, #51be19);
-      color: white;
-      width: min(15vmin, 16vw, 150px);
-      box-shadow:
-        0 6px #33843a,
-        0 10px 18px #76360055;
-      border: 5px solid white;
-    }
-    #action svg {
-      filter: drop-shadow(0 3px #419129);
-    }
     output {
       top: 12%;
       left: 50%;
@@ -199,23 +187,6 @@
     output {
       top: 15%;
     }
-    #action.busy svg {
-      display: none;
-    }
-    #action.busy:before {
-      content: "";
-      width: 44%;
-      aspect-ratio: 1;
-      border: 0.75vmin solid white;
-      border-right-color: transparent;
-      border-radius: 50%;
-      animation: spin 0.85s linear infinite;
-    }
-    @keyframes spin {
-      to {
-        transform: rotate(360deg);
-      }
-    }
     .spark {
       pointer-events: none;
       position: fixed;
@@ -236,99 +207,363 @@
         width: 12.7vw;
       }
     }
-    @media (prefers-reduced-motion: reduce) {
-      #action.busy:before {
-        animation: none;
-      }
-    }
 
-    .explore #action,
-    .explore #steps,
+    nav button:disabled:not(.won) {
+      filter: grayscale(0.85);
+      opacity: 0.52;
+    }
+    nav button:disabled {
+      cursor: default;
+    }
     .explore #back,
-    .work nav {
+    .explore #guide,
+    body:not(.explore) nav,
+    .finish footer,
+    .finish #back,
+    .finish #reset {
       display: none;
     }
     #back {
       position: absolute;
-      left: 4%;
-      bottom: 6%;
-      width: clamp(52px, 11vmin, 110px);
-    }
-    #steps {
-      display: flex;
-      align-items: center;
-      gap: 1vmin;
-      padding: 2vmin 3vmin;
-      border: 0.5vmin solid white;
-      background: #163455;
-      color: white;
-      border-radius: 6vmin;
-      font-size: 4vmin;
-      box-shadow: 0 0.7vmin #0b233d;
-    }
-    #steps i {
-      width: 3vmin;
-      height: 3vmin;
-      border-radius: 50%;
-      background: #47627d;
-      border: 2px solid white;
-    }
-    #steps i.done {
-      background: #ffd326;
-    }
-    .work footer {
-      width: 80%;
-      right: 0;
-      justify-content: center;
       bottom: 5%;
+      left: 3%;
     }
-    .explore nav button {
-      width: min(10vmin, 14vw);
-    }
-    .explore footer {
+    footer {
       pointer-events: none;
     }
-    .explore nav {
+    nav,
+    #guide {
       pointer-events: auto;
     }
+    #guide {
+      display: grid;
+      gap: 0.8vmin;
+      width: min(62vw, 550px);
+      background: #153652;
+      color: white;
+      border-radius: 3vmin;
+      border: 0.45vmin solid white;
+      padding: 1.5vmin 3vmin;
+      box-shadow: 0 0.6vmin #15284e66;
+      font-size: clamp(15px, 3vmin, 30px);
+      text-align: center;
+      touch-action: none;
+    }
+    #guide b {
+      color: #ffdb42;
+      font-size: 1.18em;
+      margin-right: 1.5vmin;
+      font-family: system-ui;
+    }
+    #track {
+      background: #416583;
+      border-radius: 1em;
+      overflow: hidden;
+      height: 1.25vmin;
+    }
+    #fill {
+      height: 100%;
+      width: 0;
+      background: #91ed48;
+      border-radius: 1em;
+    }
+    #reset {
+      width: clamp(40px, 6.7vmin, 70px);
+    }
+    dialog {
+      border: 5px solid white;
+      background: #fff4cc;
+      box-shadow:
+        0 0.85vmin #de8b27,
+        0 2vmin 5vmin #14233355;
+      text-align: center;
+      border-radius: 4vmin;
+      color: #163455;
+      padding: 2vmin 3vmin 3vmin;
+      width: min(51vw, 460px);
+      overflow: visible;
+    }
+    dialog::backdrop {
+      background: #0d294e66;
+    }
+    dialog h2 {
+      font-size: clamp(19px, 4.3vmin, 48px);
+      font-weight: 400;
+      margin: 0 0 1.4vmin;
+    }
+    dialog button {
+      width: auto;
+      aspect-ratio: auto;
+      font: inherit;
+      font-size: clamp(16px, 3.1vmin, 32px);
+      border-radius: 3vmin;
+      background: #8bdf3a;
+      box-shadow: 0 0.65vmin #448630;
+      padding: 1vmin 2vmin;
+      margin: auto;
+      min-height: 44px;
+    }
+    dialog .secondary {
+      background: white;
+      box-shadow: 0 0.65vmin #b7ccd7;
+    }
+    dialog div {
+      display: flex;
+      gap: 1vmin;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+    #finish {
+      top: auto;
+      bottom: 6%;
+      width: min(42vw, 470px);
+    }
+    #finish::backdrop {
+      background: transparent;
+    }
+    .confetti {
+      position: fixed;
+      top: -4%;
+      width: 1.4vmin;
+      height: 2.4vmin;
+      pointer-events: none;
+      z-index: 6;
+    }
     @media (max-aspect-ratio: 1/1) {
-      .explore footer {
-        bottom: 6%;
+      #finish {
+        width: 65vw;
+        bottom: 9%;
       }
-      .explore nav button {
-        width: 15vw;
+      aside {
+        gap: 1vmin;
+      }
+      aside button {
+        width: 42px;
+      }
+      #guide {
+        width: 64vw;
+      }
+      dialog {
+        width: 82vw;
       }
     }
 
-    #steps {
-      font-family: inherit;
-      width: auto;
-      aspect-ratio: auto;
-    }
-    #delivery {
+    body:not(.landing) main,
+    .landing footer,
+    .landing #back,
+    .landing #stars,
+    .landing #reset,
+    body:not(.explore) #menu,
+    body:not(.explore) #chapter {
       display: none;
-      background: #ffcf26;
-      color: #163455;
-      border-radius: 5vmin;
-      width: auto;
+    }
+    .landing header {
+      left: 6%;
+      top: 18%;
+      flex-direction: column;
+    }
+    .landing #horn {
+      width: 15vmin;
+      margin-bottom: -3vmin;
+      z-index: 1;
+    }
+    .landing h1 {
+      font-size: min(13vmin, 11vw);
+      z-index: 2;
+    }
+    #choices {
+      position: absolute;
+      top: 49%;
+      left: 6%;
+      width: min(33vw, 40vmin);
+      display: grid;
+      gap: 2.1vmin;
+    }
+    #choices button,
+    #chapter {
       aspect-ratio: auto;
+      width: 100%;
+      border-radius: 6vmin;
       font: 4vmin "Lilita One";
-      padding: 1.5vmin 3vmin;
-      gap: 1.5vmin;
-      box-shadow: 0 0.7vmin #db8012;
-      pointer-events: auto;
+      padding: 1.5vmin;
+      min-height: 44px;
     }
-    #delivery svg {
-      width: 6vmin;
+    #choices button:disabled {
+      background: #aec6ce;
+      color: #506779;
     }
-    .delivery #delivery {
+    #continue:enabled,
+    #continue:disabled + #fresh,
+    #next {
+      background: linear-gradient(#ffdf36, #ffac0a);
+      box-shadow:
+        0 0.8vmin #c46512,
+        0 1.4vmin 2vmin #50300033;
+    }
+    #cards {
+      position: absolute;
+      bottom: 4%;
+      width: 100%;
       display: flex;
+      justify-content: center;
+      gap: 1.4vmin;
     }
-    .delivery nav {
-      display: none;
+    #cards div {
+      width: min(14vw, 17vmin);
+      display: grid;
+      text-align: center;
+      font-size: min(2.2vmin, 2.5vw);
+      justify-items: center;
+      align-content: center;
+      border-radius: 2.5vmin;
+      padding: 0.6vmin;
+      background: #fff6d9;
+      border: 0.5vmin solid white;
+      box-shadow: 0 0.7vmin #b87e44;
+    }
+    #cards img {
+      width: 10vmin;
+      height: 10vmin;
+      max-width: 100%;
+      object-fit: contain;
+    }
+    #cards small {
+      font: bold 2.5vmin system-ui;
+      color: #d87a05;
+    }
+    #cards .locked {
+      background: #f3e0ba;
+    }
+    #cards .locked img {
+      filter: saturate(0.4);
+    }
+    #cards .here {
+      background: #ffd739;
+      transform: translateY(-1vmin);
+      outline: 0.45vmin solid #ff9c00;
+    }
+    #menu {
+      position: absolute;
+      bottom: 6%;
+      left: 3%;
+      font: bold 4vmin system-ui;
+    }
+    #chapter {
+      position: absolute;
+      top: 13%;
+      left: 50%;
+      transform: translateX(-50%);
+      width: auto;
+      font-size: 2.35vmin;
+      padding: 0.5vmin 2vmin;
+      min-height: 32px;
+      white-space: nowrap;
+    }
+    #unlock strong {
+      font-size: 6vmin;
+      color: #ffb300;
+      text-shadow: 0 0.35vmin #cc6700;
+    }
+    #unlock p {
+      margin: 1vmin;
+      font-size: 3vmin;
+    }
+    @media (max-aspect-ratio: 1/1) {
+      .landing header {
+        top: 5%;
+        left: 5%;
+        flex-direction: row;
+      }
+      .landing #horn {
+        width: 11vw;
+        margin: 0;
+      }
+      .landing h1 {
+        font-size: 11vw;
+      }
+      #choices {
+        width: 90vw;
+        left: 5%;
+        top: auto;
+        bottom: 24%;
+        grid-template-columns: 1fr 1fr;
+      }
+      #choices button {
+        font-size: 4.6vw;
+      }
+      #cards {
+        display: grid;
+        grid-template-columns: repeat(3, 27vw);
+        gap: 2vmin;
+      }
+      #cards div {
+        width: auto;
+        grid-template-columns: 35% 65%;
+        font-size: 3.1vw;
+      }
+      #cards img {
+        grid-row: span 2;
+      }
+      #cards small {
+        font-size: 3vw;
+      }
+      #chapter {
+        top: 20%;
+        font-size: 3.8vw;
+      }
+      #menu {
+        bottom: 17%;
+      }
+    }
+
+    .explore output {
+      top: 28%;
+    }
+    #guide b {
+      display: inline-block;
+      animation: prompt 1.35s ease-in-out infinite;
+    }
+    @keyframes prompt {
+      50% {
+        transform: scale(1.45);
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #guide b {
+        animation: none;
+      }
+    }
+    @media (max-aspect-ratio: 1/1) {
+      .explore output {
+        top: 32%;
+      }
+      #chapter {
+        top: 21%;
+      }
+      #cards {
+        bottom: 2%;
+      }
+      #choices {
+        bottom: max(22%, 28vw);
+      }
     }
   </style>
-  <body class="explore">
+  <body class="landing">
+    <main>
+      <div id="choices">
+        <button id="continue">▶ Lanjutkan</button
+        ><button id="fresh">Mulai baru</button>
+      </div>
+      <div id="cards"></div>
+    </main>
+    <button id="menu" aria-label="Menu utama">☰</button
+    ><button id="chapter"></button>
+    <dialog id="unlock" aria-labelledby="unlocked">
+      <strong>★ ★ ★</strong>
+      <p>Cerita baru terbuka!</p>
+      <h2 id="unlocked"></h2>
+      <button id="next">Lanjutkan</button>
+    </dialog>
     <header>
       <button id="horn" aria-label="Klakson Gogo">
         <img src="/gogo.svg" alt="" />
@@ -337,6 +572,11 @@
     </header>
     <div id="stars" role="img"></div>
     <aside>
+      <button id="reset" aria-label="Mulai ulang">
+        <svg viewBox="0 0 24 24">
+          <path d="M5 7A9 9 0 1 1 3 15L6 14A6 6 0 1 0 7 9L11 12H2V3Z" />
+        </svg>
+      </button>
       <button class="audio" id="music" aria-label="Musik">
         <svg viewBox="0 0 24 24">
           <path
@@ -364,19 +604,26 @@
       </svg>
     </button>
     <footer>
-      <button id="steps"><b></b><i></i><i></i><i></i></button
-      ><button id="delivery">
-        <svg viewBox="0 0 24 24">
-          <path d="M1 12L12 2l11 10-2 2-2-2v10h-5v-7h-4v7H5V12l-2 2Z" /></svg
-        >Antar ke rumah
-      </button>
-      <nav aria-label="Pilih kendaraan"></nav>
-      <button id="action" aria-label="Mulai">
-        <svg viewBox="0 0 24 24">
-          <path d="M5 4Q5 1 8 2L22 11Q24 12 22 14L8 22Q5 23 5 20Z" />
-        </svg>
-      </button>
+      <nav aria-label="Urutan kendaraan"></nav>
+      <div id="guide">
+        <div><b></b><label></label></div>
+        <div id="track"><div id="fill"></div></div>
+      </div>
     </footer>
+    <dialog id="confirm" aria-labelledby="confirmTitle">
+      <h2 id="confirmTitle">Mulai lagi dari awal?</h2>
+      <div>
+        <button class="secondary" id="cancel">Batal</button
+        ><button id="restart">Mulai ulang</button>
+      </div>
+    </dialog>
+    <dialog id="finish" aria-labelledby="win">
+      <h2 id="win">Rumah kita jadi!</h2>
+      <div>
+        <button id="newGame">Main lagi</button
+        ><button class="secondary" id="view">Lihat rumah</button>
+      </div>
+    </dialog>
     <script type="module" src="/main.js"></script>
   </body>
 </html>

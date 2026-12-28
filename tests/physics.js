@@ -1,40 +1,55 @@
 import assert from "node:assert/strict";
-import { simulation } from "../physics.js";
-for (const vehicle of [1, 3]) {
-  const run = (frames) => {
-    const sim = simulation(vehicle, () => {});
-    for (let j = 1; j <= frames; j++) sim.advance(j / frames);
-    return sim.bodies.map((b) => b.position);
-  };
-  const positions = run(30);
-  assert.deepEqual(positions, run(144));
-  assert.ok(positions.every((p) => p.y > 0.18 && Number.isFinite(p.x)));
-  assert.ok(
-    positions.filter((p) => (vehicle === 1 ? p.x < -0.6 : p.x > 3)).length >=
-      positions.length * 0.75,
-  );
-}
-for (const i of [0, 2, 4]) {
-  const sim = simulation(i, () => {});
-  const positions = () => sim.bodies.map((b) => b.position);
-  sim.advance(0.55);
-  if (i === 0) assert.ok(positions().some((p) => p.y > 1.5));
-  if (i === 2) {
-    const p = positions()[0];
-    assert.ok(p.y > 1.4 && p.x < 1.5);
-  }
-  if (i === 4)
+import {
+  simulation,
+  drive,
+  order,
+  clamp,
+  ground,
+  heights,
+} from "../physics.js";
+import { journey, finishLine } from "../journey.js";
+const car = { x: 0, z: 0, heading: 0, speed: 0 };
+for (let j = 0; j < 40; j++) drive(car, 1, 0.4);
+assert.ok(car.z > 0 && car.speed > 0);
+for (let j = 0; j < 100; j++) drive(car, 0, 0);
+assert.ok(car.speed < 0.001);
+for (let j = 0; j < 300; j++) drive(car, 1, 0);
+assert.equal(car.x, 22);
+for (const speed of [1, 60, 180]) {
+  const piles = [];
+  for (let step = 0; step < finishLine; step++) {
+    const { story, job, part } = journey(step);
+    const vehicle = order[job];
+    const slot = story === 5 ? 3 : part;
+    const sim = simulation(vehicle, undefined, part, piles[slot]);
+    for (let j = 0; j < 60; j++) sim.step(0);
+    assert.ok(!sim.done);
+    for (let j = 0; j < 900 && !sim.done; j++)
+      sim.step(
+        vehicle === 4 ? Math.floor(j / 100) % 2 : clamp(j / speed),
+        vehicle === 4,
+      );
     assert.ok(
-      positions()
-        .slice(0, 9)
-        .some((p) => p.x > 3.8),
+      sim.done,
+      "step " + step + " speed " + speed + " progress " + sim.progress,
     );
-  sim.advance(1);
-  const check = simulation(i, () => {});
-  for (let k = 0; k <= 144; k++) check.advance(k / 144);
-  assert.deepEqual(
-    positions(),
-    check.bodies.map((b) => b.position),
-  );
-  if (i === 0) assert.ok(positions().every((p) => p.y < 1));
+    for (let j = 0; j < 39; j++) sim.step(1);
+    if (vehicle === 1)
+      piles[slot] = sim.bodies.map((b) => [
+        4.65 + b.position.x,
+        b.position.y,
+        Math.max(-1.28, Math.min(1.28, b.position.z)),
+      ]);
+    if (vehicle === 4) assert.deepEqual(sim.wet, [5, 5, 5, 5]);
+    if (vehicle === 2)
+      assert.ok(
+        Math.abs(sim.bodies[0].position.y - ground[part] - heights[part] / 2) <
+          0.03,
+      );
+  }
 }
+assert.deepEqual(
+  Array.from({ length: 16 }, (_, i) => journey(i).story),
+  [0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 4, 5],
+);
+assert.equal(journey(22).stars, 3);

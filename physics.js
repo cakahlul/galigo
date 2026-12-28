@@ -1,8 +1,20 @@
 import { DistanceConstraint, World, Body, Vec3, Box, Sphere } from "cannon-es";
 
 const dt = 1 / 60;
-export const stroke = (t) => Math.sin(Math.PI * Math.min(1, t * 1.5)) ** 2;
-export const duration = 3600;
+export const order = [0, 1, 3, 4, 2];
+export const clamp = (x) => Math.min(1, Math.max(0, x));
+export const heights = [0.32, 1.55, 0.88];
+export const ground = [0, 0.32, 1.87];
+export const stepTime = dt;
+export function drive(car, x, z) {
+  car.speed += (x * 5.4 - car.speed) * dt * (x ? 3 : 6);
+  car.x = Math.max(0, Math.min(22, car.x + car.speed * dt));
+  car.heading += (z * 0.55 - car.heading) * dt * 4;
+  car.z = Math.max(
+    -2,
+    Math.min(2, car.z + Math.sin(car.heading) * car.speed * dt),
+  );
+}
 
 // Joint angles drive both the rendered linkage and its contact surfaces.
 export function excavator(t) {
@@ -35,7 +47,12 @@ export function excavator(t) {
       2.35 * Math.cos(a),
   };
 }
-export function simulation(vehicle, impact) {
+export function simulation(
+  vehicle,
+  impact = () => {},
+  section = 0,
+  gravel = [],
+) {
   const world = new World({ gravity: new Vec3(0, -9.81, 0), allowSleep: true });
   world.defaultContactMaterial.friction = 0.48;
   world.defaultContactMaterial.restitution = 0.09;
@@ -60,6 +77,11 @@ export function simulation(vehicle, impact) {
   }
   add(new Box(new Vec3(30, 0.5, 30)), 0, -0.5, 0);
   let driver;
+  let rope,
+    landed = false;
+  const wet = [0, 0, 0, 0];
+  const top = ground[section],
+    half = heights[section] / 2;
   if (vehicle === 0) {
     const pose = excavator(0);
     driver = add(new Box(new Vec3(0.65, 0.1, 0.62)), pose.x, pose.y, -0.44);
@@ -83,39 +105,56 @@ export function simulation(vehicle, impact) {
           b.angularDamping = 0.93;
         }
   } else if (vehicle === 2) {
-    driver = add(new Sphere(0.02), 2.13, 3.74, -0.44);
-    const load = add(new Box(new Vec3(0.5, 0.42, 0.5)), 2.13, 1.14, -0.44, 4);
-    load.linearDamping = 0.73;
+    add(new Box(new Vec3(1.82, 0.1, 1.3)), 2.13, top - 0.1, -0.44);
+    driver = add(new Sphere(0.02), 2.13, 6, -0.44);
+    const load = add(
+      new Box(new Vec3(1.61, half, 1.13)),
+      2.13,
+      top + half + 1.95,
+      -0.44,
+      9,
+    );
+    load.linearDamping = 0.78;
     load.fixedRotation = true;
+    load.allowSleep = false;
     load.updateMassProperties();
-    world.addConstraint(new DistanceConstraint(driver, load, 2.6));
+    rope = new DistanceConstraint(driver, load, 6 - load.position.y);
+    world.addConstraint(rope);
   } else if (vehicle === 4) {
-    for (let j = 0; j < 9; j++)
-      add(
-        new Box(new Vec3(0.29, 0.31, 0.34)),
-        3.15,
-        0.32 + 0.63 * Math.floor(j / 3),
-        0.7 * ((j % 3) - 1),
-        0.48,
+    for (let j = 0; j < 4; j++) {
+      const pad = add(
+        new Box(new Vec3(0.46, 0.1, 1.27)),
+        1.64 + j * 0.92,
+        0.1,
+        0,
       );
+      pad.addEventListener("collide", (e) => {
+        if (e.body.collisionFilterGroup === 2) wet[j] = Math.min(5, wet[j] + 1);
+      });
+    }
     for (let j = 0; j < 36; j++) {
-      const drop = add(new Sphere(0.102), 0, -10 - j, 0, 0.115);
-      drop.collisionFilterGroup = 2;
-      drop.collisionFilterMask = 1;
-      drop.linearDamping = 0.02;
-      drop.sleep();
+      const b = add(new Sphere(0.09), 0, -10 - j, 0, 0.08);
+      b.collisionFilterGroup = 2;
+      b.collisionFilterMask = 1;
+      b.linearDamping = 0.02;
+      b.sleep();
     }
   } else if (vehicle === 3) {
     driver = add(new Box(new Vec3(0.135, 0.72, 1.59)), 0.26, 0.75, 0);
-    for (let j = 0; j < 12; j++)
-      add(
-        new Box(new Vec3(0.365, 0.315, 0.485)),
-        2.1,
-        0.32 + Math.floor(j / 3) * 0.65,
-        (j % 3) - 1,
-        2,
-      );
+    for (const side of [-1, 1])
+      add(new Box(new Vec3(2.1, 0.52, 0.08)), 2, 0.52, side * 1.58);
+    for (let j = 0; j < 24; j++) {
+      const [x, y, z] = gravel[j] || [
+        0.9 + (j % 4) * 0.45,
+        0.24 + Math.floor(j / 12) * 0.46,
+        ((j % 3) - 1) * 0.49,
+      ];
+      const b = add(new Sphere(0.219), x, y, z, 0.6);
+      b.angularDamping = 0.9;
+    }
+    add(new Box(new Vec3(0.06, 0.34, 1.65)), 4.14, 0.34, 0);
   } else {
+    add(new Box(new Vec3(0.08, 0.48, 1.6)), -4.08, 0.48, 0);
     driver = add(new Box(new Vec3(1.315, 0.08, 1.115)), -0.55, 1.79, 0);
     driver.shapeOffsets[0].set(1.18, 1.23, 0);
     driver.addShape(
@@ -138,49 +177,97 @@ export function simulation(vehicle, impact) {
     driver.type = Body.KINEMATIC;
     driver.allowSleep = false;
   }
-  let step = 0;
-  return {
+  let tick = 0,
+    position = 0,
+    velocity = 0,
+    touched = false;
+  const state = {
     bodies,
-    advance(t) {
-      while (step < Math.round((t * duration) / 1000 / dt)) {
-        const time = (++step * dt * 1000) / duration;
-        const amount = stroke(time);
-        if (vehicle === 0 || vehicle === 2) {
-          const angle = 0.48 * amount;
-          const pose =
-            vehicle === 0
-              ? excavator(time)
-              : {
-                  x: -0.96 + 3.09 * Math.cos(angle) - 1.93 * Math.sin(angle),
-                  y: 1.81 + 3.09 * Math.sin(angle) + 1.93 * Math.cos(angle),
-                };
-          driver.velocity.x = (pose.x - driver.position.x) / dt;
-          driver.velocity.y = (pose.y - driver.position.y) / dt;
-          if (vehicle === 0)
-            driver.angularVelocity.z =
-              (pose.curl -
-                2 * Math.atan2(driver.quaternion.z, driver.quaternion.w)) /
-              dt;
-        } else if (vehicle === 4) {
-          if (step % 2 === 0 && step <= 156) {
-            const drop = bodies[9 + ((step / 2) % 36)];
-            drop.wakeUp();
-            drop.position.set(0.81, 2.46, 0);
-            drop.velocity.set(
-              4.1,
-              0.3 + Math.sin(time * 14) * 0.68,
-              1.5 * Math.sin(time * 19),
-            );
-          }
-        } else if (vehicle === 3)
-          driver.velocity.x = (0.26 + 2.55 * amount - driver.position.x) / dt;
-        else {
-          const angle =
-            2 * Math.atan2(driver.quaternion.z, driver.quaternion.w);
-          driver.angularVelocity.z = (0.94 * amount - angle) / dt;
+    wet,
+    position,
+    progress: 0,
+    done: false,
+    step(input, spraying = false) {
+      tick++;
+      touched ||= input > 0.05 || spraying;
+      const maxSpeed = [0.34, 0.62, 0.48, 0.46, 0.87][vehicle];
+      const requested = Math.max(
+        -maxSpeed,
+        Math.min(maxSpeed, (clamp(input) - position) * 10),
+      );
+      velocity += (requested - velocity) * dt * 12;
+      position = clamp(position + velocity * dt);
+      state.position = position;
+      if (vehicle === 0) {
+        const pose = excavator(position * 0.78);
+        driver.velocity.x = (pose.x - driver.position.x) / dt;
+        driver.velocity.y = (pose.y - driver.position.y) / dt;
+        driver.angularVelocity.z =
+          (pose.curl -
+            2 * Math.atan2(driver.quaternion.z, driver.quaternion.w)) /
+          dt;
+      } else if (vehicle === 1) {
+        driver.angularVelocity.z =
+          (position * 1.04 -
+            2 * Math.atan2(driver.quaternion.z, driver.quaternion.w)) /
+          dt;
+      } else if (vehicle === 3) {
+        driver.velocity.x = (0.26 + position * 2.55 - driver.position.x) / dt;
+      } else if (vehicle === 4) {
+        if (spraying && tick % 2 === 0) {
+          const b = bodies[(tick / 2) % 36];
+          b.wakeUp();
+          b.position.set(0.81, 2.46, 0);
+          b.velocity.set(
+            1 + 4.75 * position,
+            0.08,
+            1.55 * Math.sin(tick * 0.21),
+          );
         }
-        world.step(dt);
+      } else if (!landed) {
+        rope.distance = 6 - top - half - 1.95 + position * 1.95;
+        if (position > 0.95) {
+          world.removeConstraint(rope);
+          landed = true;
+        }
       }
+      world.step(dt);
+      if (vehicle === 0) {
+        const removed = bodies.filter(
+          (b) =>
+            b.position.x < 1.55 ||
+            b.position.x > 3.53 ||
+            Math.abs(b.position.z + 0.44) > 0.97,
+        ).length;
+
+        state.progress = Math.min(position / 0.95, removed / 7);
+        state.done =
+          position > 0.95 &&
+          removed >= 7 &&
+          bodies.every((b) => b.position.y < 1.3);
+      } else if (vehicle === 1) {
+        state.progress = bodies.filter((b) => b.position.y < 1).length / 24;
+        state.done =
+          state.progress === 1 &&
+          bodies.every((b) => Math.abs(b.velocity.y) < 0.4);
+      } else if (vehicle === 3) {
+        state.progress = Math.min(
+          position / 0.93,
+          bodies.filter((b) => b.position.x > 2.62).length / 17,
+        );
+        state.done = state.progress >= 1;
+      } else if (vehicle === 4) {
+        state.progress = wet.reduce((a, b) => a + b) / 20;
+        state.done = state.progress === 1;
+      } else {
+        state.progress = position;
+        state.done =
+          landed &&
+          Math.abs(bodies[0].position.y - top - half) < 0.02 &&
+          Math.abs(bodies[0].velocity.y) < 0.07;
+      }
+      state.done &&= touched;
     },
   };
+  return state;
 }
