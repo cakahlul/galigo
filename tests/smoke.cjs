@@ -31,6 +31,20 @@ const assert = require("node:assert/strict");
       await p.screenshot({ path: "/tmp/" + name + ".png" });
   };
   await wait("#cards .here");
+  const { journey } = await import("../journey.js");
+  const { story, stars } = journey(first);
+  assert.equal(
+    await p.locator('#cards img[src="/lock.svg"]').count(),
+    5 - story,
+  );
+  assert.equal(
+    await p.locator('#cards img[src="/star.svg"]').count(),
+    3 * story + stars,
+  );
+  assert.equal(
+    await p.locator('#cards img[src="/star-empty.svg"]').count(),
+    3 - stars,
+  );
   await snap("landing" + first);
   await p.tap(first ? "#continue" : "#fresh");
   for (let i = first; i < end; i++) {

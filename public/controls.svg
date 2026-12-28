@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <symbol id="play" viewBox="0 0 40 40">
+    <path d="M8 7Q8 2 14 5L35 17Q39 20 35 23L14 35Q8 38 8 33Z" fill="#4bd295"/>
+    <path d="M13 12V23" stroke="white" stroke-width="3"/>
+  </symbol>
+  <symbol id="flag" viewBox="0 0 40 40">
+    <path d="M8 36V5"/>
+    <path d="M8 6Q15 1 23 6Q29 10 36 6L31 15L36 24Q29 28 22 23Q15 19 8 24Z" fill="#ff7042"/>
+    <path d="M14 10H19" stroke="#ffe6a1" stroke-width="3"/>
+  </symbol>
+  <symbol id="menu" viewBox="0 0 40 40">
+    <rect x="4" y="4" width="13" height="13" rx="4" fill="#ffbc18"/>
+    <rect x="23" y="4" width="13" height="13" rx="4" fill="#60cbff"/>
+    <rect x="4" y="23" width="13" height="13" rx="4" fill="#7bda67"/>
+    <rect x="23" y="23" width="13" height="13" rx="4" fill="#ff7855"/>
+  </symbol>
+  <symbol id="reset" viewBox="0 0 40 40">
+    <path fill="#ff9953" d="M9 9A16 16 0 1 1 5 26L12 23A9 9 0 1 0 14 14L19 19H4V4Z"/>
+    <path d="M22 8Q27 9 29 12" stroke="white" stroke-width="2.5"/>
+  </symbol>
+  <symbol id="music" viewBox="0 0 40 40">
+    <path d="M12 25V8L34 3V28C34 36 21 37 21 29Q21 22 29 23V13L17 16V31C17 39 3 39 3 31Q3 24 12 25Z" fill="#5ccaff"/>
+  </symbol>
+  <symbol id="sound" viewBox="0 0 40 40">
+    <path d="M4 14H11L21 5V35L11 26H4Z" fill="#ffcf26"/>
+    <path d="M11 15V25M27 14Q32 20 27 26M32 9Q41 20 32 31" fill="none"/>
+  </symbol>
+  <symbol id="cancel" viewBox="0 0 40 40">
+    <path d="M4 10L10 4L20 14L30 4L36 10L26 20L36 30L30 36L20 26L10 36L4 30L14 20Z" fill="#ff715b"/>
+  </symbol>
+  <symbol id="arrow" viewBox="0 0 40 40">
+    <path d="M4 14H20V5L37 20L20 35V26H4Z" fill="#ffd52c" stroke="#ffaf13" stroke-width="2"/>
+    <path d="M8 17H21" stroke="#fff7b3" stroke-width="2"/>
+  </symbol>
+  <symbol id="sweep" viewBox="0 0 40 40">
+    <path d="M2 20L14 7V15H26V7L38 20L26 33V25H14V33Z" fill="#ffd52c" stroke="#ffaf13" stroke-width="2"/>
+  </symbol>
+</svg>

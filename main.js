@@ -613,12 +613,23 @@ horn.onclick = () => {
     );
   burst(horn.offsetWidth, innerHeight * 0.18, 5);
 };
-for (const name of names.slice(0, 3)) {
-  const star = new Image();
-  star.src = "/star.svg";
-  star.alt = "";
-  stars.append(star);
+function showRating(container, count) {
+  const locked = count === null;
+  container.setAttribute("role", "img");
+  container.ariaLabel = locked ? "Terkunci" : count + " dari 3 bintang";
+  container.replaceChildren();
+  for (let j = 0; j < (locked ? 1 : 3); j++) {
+    const icon = new Image();
+    icon.src = locked
+      ? "/lock.svg"
+      : j < count
+        ? "/star.svg"
+        : "/star-empty.svg";
+    icon.alt = "";
+    container.append(icon);
+  }
 }
+showRating(document.querySelector("#unlock strong"), 3);
 for (const i of order) nav.append(buttons[i]);
 // The yard uses miniature copies so switching jobs never moves the parked fleet.
 const yard = group(scene),
@@ -963,7 +974,7 @@ const signColors = [sand, steel, 0xb85c21];
 function cargoMaterial() {
   return material(stage.story === 5 ? steel : signColors[stage.part]);
 }
-const jobSign = $("chapter");
+const jobSign = document.querySelector("#chapter b");
 const jobs = [
   "Gali tanah",
   "Tuang kerikil",
@@ -971,7 +982,7 @@ const jobs = [
   "Ratakan kerikil",
   "Basahi kerikil",
 ];
-const directions = ["←", "↑", "↓", "→", "↔"];
+const directions = ["left", "up", "down", "right", "sweep"];
 const voices = [20, 21, 24, 22, 23];
 function speakJob() {
   if (mode === "drive") say(19);
@@ -983,7 +994,15 @@ function speakJob() {
     );
 }
 function label(arrow, text) {
-  guide.querySelector("b").textContent = arrow;
+  const icon = guide.querySelector("svg");
+  const rotation = { left: 180, up: -90, down: 90, right: 0, sweep: 0 };
+  icon.style.transform = "rotate(" + rotation[arrow] + "deg)";
+  icon
+    .querySelector("use")
+    .setAttribute(
+      "href",
+      arrow === "sweep" ? "/controls.svg#sweep" : "/controls.svg#arrow",
+    );
   guide.querySelector("label").textContent = text;
   fill.style.width = "0%";
 }
@@ -1005,9 +1024,7 @@ function updateSite() {
     plant.visible = options.step > 9 + j;
     plant.children.slice(-3).forEach((obj, k) => (obj.visible = k === j));
   });
-  Array.from(stars.children).forEach((star, j) =>
-    star.classList.toggle("won", j < stage.stars),
-  );
+  showRating(stars, stage.stars);
   for (const [j, i] of order.entries()) {
     const b = buttons[i];
     b.disabled = j !== n;
@@ -1017,7 +1034,6 @@ function updateSite() {
     pads[i].children[1].material = material(j < n ? 0x60ad29 : 0xf4ac44);
     if (j === n) hint.position.set(parking[i][0], 0.15, parking[i][1]);
   }
-  stars.ariaLabel = stage.stars + " dari 3 bintang";
   hint.visible = n < 5;
   bed.visible = n > 0;
   pit.visible = n < 5;
@@ -1184,7 +1200,7 @@ function depart(i) {
   roadView.add(view);
   routeCargo.visible = true;
   routeCargo.children.forEach((m) => (m.material = cargoMaterial()));
-  label("→", "Geser dan tahan");
+  label("right", "Geser dan tahan");
   speakJob();
   frame = requestAnimationFrame(loop);
 }
@@ -1329,7 +1345,7 @@ function complete() {
   } else {
     const earned = previous.stars < stage.stars;
     say(earned ? [4, 1, 3, 2][options.step % 4] : 28);
-    output.textContent = earned ? "⭐ Keren!" : "Hebat!";
+    output.textContent = earned ? "Keren!" : "Hebat!";
     timer = setTimeout(() => {
       output.textContent = "";
       if (mode === "explore") promptStory();
@@ -1526,8 +1542,7 @@ function landing() {
       j > stage.story ? "locked" : j === stage.story ? "here" : "";
     tile.append(icon, name);
     const rating = document.createElement("small");
-    rating.textContent =
-      j > stage.story ? "🔒" : "★".repeat(count) + "☆".repeat(3 - count);
+    showRating(rating, j > stage.story ? null : count);
     tile.append(rating);
     $("cards").append(tile);
   });
