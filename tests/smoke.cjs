@@ -33,18 +33,20 @@ const assert = require("node:assert/strict");
   await wait("#cards .here");
   const { journey } = await import("../journey.js");
   const { story, stars } = journey(first);
-  assert.equal(
-    await p.locator('#cards img[src="/lock.svg"]').count(),
-    5 - story,
-  );
+  assert.equal(await p.locator("#cards button").count(), 9);
   assert.equal(
     await p.locator('#cards img[src="/star.svg"]').count(),
     3 * story + stars,
   );
   assert.equal(
     await p.locator('#cards img[src="/star-empty.svg"]').count(),
-    3 - stars,
+    27 - 3 * story - stars,
   );
+  await p.tap("#free");
+  await p.tap("#tools button:nth-child(4)");
+  await p.tap("canvas", { position: { x: 320, y: 240 } });
+  await p.tap("#back");
+  await wait("body.landing");
   await snap("landing" + first);
   await p.tap(first ? "#continue" : "#fresh");
   for (let i = first; i < end; i++) {

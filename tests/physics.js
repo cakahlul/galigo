@@ -7,7 +7,7 @@ import {
   ground,
   heights,
 } from "../physics.js";
-import { journey, finishLine } from "../journey.js";
+import { journey, mission, finishLine } from "../journey.js";
 const car = { x: 0, z: 0, heading: 0, speed: 0 };
 for (let j = 0; j < 40; j++) drive(car, 1, 0.4);
 assert.ok(car.z > 0 && car.speed > 0);
@@ -17,10 +17,19 @@ for (let j = 0; j < 300; j++) drive(car, 1, 0);
 assert.equal(car.x, 22);
 for (const speed of [1, 60, 180]) {
   const piles = [];
-  for (let step = 0; step < finishLine; step++) {
-    const { pile: slot, job, part } = journey(step);
+  for (let step = 0; step < finishLine + 9; step++) {
+    const bonus = step - finishLine;
+    const {
+      pile: slot,
+      job,
+      part,
+      story,
+    } = bonus < 0
+      ? journey(step)
+      : mission(6 + Math.floor(bonus / 3), bonus % 3);
     const vehicle = order[job];
-    const sim = simulation(vehicle, undefined, part, piles[slot]);
+    const transfer = vehicle === 0 && [1, 3, 5, 8].includes(story);
+    const sim = simulation(vehicle, undefined, part, piles[slot], transfer);
     for (let j = 0; j < 60; j++) sim.step(0);
     assert.ok(!sim.done);
     for (let j = 0; j < 900 && !sim.done; j++)
@@ -33,6 +42,12 @@ for (const speed of [1, 60, 180]) {
       "step " + step + " speed " + speed + " progress " + sim.progress,
     );
     for (let j = 0; j < 39; j++) sim.step(1);
+    if (transfer) {
+      assert.equal(sim.cargo.length, 6);
+      assert.ok(
+        sim.cargo.every((b) => b.position.x > 3.9 && b.position.y === 2),
+      );
+    }
     if (vehicle === 1 && slot !== null)
       piles[slot] = sim.bodies.map((b) => [
         4.65 + b.position.x,

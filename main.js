@@ -1,4 +1,4 @@
-import { stories, finishLine, journey } from "./journey.js";
+import { jobCount, mission, stories, finishLine, journey } from "./journey.js";
 import {
   excavator,
   simulation,
@@ -19,7 +19,9 @@ import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeom
 const renderer = new T.WebGLRenderer({ antialias: true, alpha: true });
 document.body.prepend(renderer.domElement);
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = T.PCFShadowMap;
+renderer.shadowMap.type = T.PCFSoftShadowMap;
+renderer.toneMapping = T.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.14;
 const scene = new T.Scene(),
   camera = new T.PerspectiveCamera(36, 1, 0.1, 90);
 const pmrem = new T.PMREMGenerator(renderer);
@@ -38,7 +40,10 @@ Object.assign(sun.shadow.camera, {
 });
 sun.shadow.mapSize.set(1024, 1024);
 sun.shadow.normalBias = 0.025;
-scene.add(sun, new T.HemisphereLight(0xfffaff, 0xffd6bb, 1.75));
+sun.shadow.bias = -0.00025;
+scene.add(sun.target);
+const sky = new T.HemisphereLight(0xfffaff, 0xffd6bb, 1.75);
+scene.add(sun, sky);
 const yellow = 0xffb006,
   black = 0x222839,
   steel = 0x677588,
@@ -149,6 +154,35 @@ for (let i = 0; i < 5; i++) {
       );
       const hub = group(base, x, truck ? r : 0.53, s * 1.38);
       rigs[i].wheels.push(hub);
+      if (truck) {
+        const tread = new T.Group();
+        for (let k = 0; k < 18; k++) {
+          const a = (k * Math.PI) / 9;
+          box(
+            tread,
+            0x171e29,
+            0.59 * Math.cos(a),
+            0.59 * Math.sin(a),
+            -s * 0.39,
+            0.055,
+            0.112,
+            0.49,
+          ).rotation.z = a;
+          if (k % 3 === 0)
+            cyl(
+              tread,
+              steel,
+              0.21 * Math.cos(a),
+              0.21 * Math.sin(a),
+              -s * 0.04,
+              0.037,
+              0.065,
+              true,
+            );
+        }
+        batch(tread);
+        hub.add(tread);
+      }
       cyl(hub, color, 0, 0, 0, r * 0.24, 0.05, true);
       box(hub, white, 0, r * 0.54, 0, 0.06, r * 0.21, 0.04);
     }
@@ -284,6 +318,39 @@ for (let i = 0; i < 5; i++) {
 }
 camera.zoom = 1;
 scene.fog = new T.FogExp2(0xfff7de, 0.017);
+// Tile fine grain on soil and asphalt without downloading texture assets.
+function grain(color, repeats, strength) {
+  const pixels = new Uint8Array(128 * 128 * 4);
+  for (let i = 0; i < pixels.length; i += 4) {
+    const value = 255 - Math.random() * strength;
+    pixels.set([value, value, value, 255], i);
+  }
+  const texture = new T.DataTexture(pixels, 128, 128);
+  texture.wrapS = texture.wrapT = T.RepeatWrapping;
+  texture.repeat.set(repeats, repeats);
+  texture.generateMipmaps = true;
+  texture.minFilter = T.LinearMipmapLinearFilter;
+  texture.magFilter = T.LinearFilter;
+  texture.needsUpdate = true;
+  Object.assign(material(color), {
+    map: texture,
+    bumpMap: texture,
+    bumpScale: 0.065,
+  });
+}
+grain(0xf2b665, 22, 120);
+grain(0x87c95d, 26, 135);
+grain(0xeac281, 9, 100);
+grain(0xefad54, 1, 100);
+grain(0xf6b95b, 1, 100);
+grain(0xa46939, 6, 135);
+for (const water of [0x24bbf5, 0x29bde8, 0x5abde1])
+  Object.assign(material(water), {
+    roughness: 0.14,
+    metalness: 0.26,
+    envMap: reflections,
+    envMapIntensity: 0.68,
+  });
 const land = group(scene);
 box(land, 0xf2b665, 0, -0.16, 0, 100, 0.3, 80);
 let seed = 17;
@@ -456,7 +523,10 @@ const options = {
   sound: true,
   step: 0,
   started: false,
-  piles: [[], [], [], []],
+  piles: [[], [], [], [], []],
+  town: stories.map(() => 0),
+  colors: [0, 0, 0, 0],
+  weather: 0,
 };
 try {
   const old = JSON.parse(
@@ -467,6 +537,19 @@ try {
   if (Number.isInteger(old.step) && old.step >= 0 && old.step <= finishLine) {
     options.step = old.step;
     options.started = !!old.started;
+    options.town = stories.map((_, i) => {
+      const limit = jobCount(i);
+      const progress =
+        i < 6 ? Math.max(0, Math.min(limit, old.step - i * 3)) : 0;
+      const count = old.town?.[i];
+      return Number.isInteger(count) && count <= limit
+        ? Math.max(progress, count)
+        : progress;
+    });
+    options.colors = options.colors.map((_, i) =>
+      [0, 1, 2, 3].includes(old.colors?.[i]) ? old.colors[i] : 0,
+    );
+    if ([1, 2].includes(old.weather)) options.weather = old.weather;
     if (Array.isArray(old.piles))
       options.piles = options.piles.map((empty, i) => {
         const pile = old.piles[i];
@@ -486,7 +569,8 @@ const save = () => {
     localStorage.galigoJourney = JSON.stringify(options);
   } catch {}
 };
-let stage = journey(options.step);
+let stage = journey(options.step),
+  outing = null;
 const ctx = new (window.AudioContext || window.webkitAudioContext)();
 const volume = ctx.createGain();
 volume.gain.value = 0.22;
@@ -918,6 +1002,7 @@ let mode,
   accumulator = 0,
   control = 0,
   steer = 0,
+  assist = false,
   spray = false,
   settle = 0,
   lastHit = 0;
@@ -1031,6 +1116,9 @@ const loads = [
   [rock, 0x633619, 0x874920],
   [new T.IcosahedronGeometry(), 0x576077, 0x353e51],
   [rock, steel, 0x81909b],
+  [rock, steel, 0x81909b],
+  [rock, 0x576077, 0x353e51],
+  [new T.CapsuleGeometry(0.55, 0.95, 4, 8), 0xfff2cf, 0xffe5ae],
 ];
 function paintCargo(group) {
   const [shape, light, dark] = loads[stage.story];
@@ -1053,13 +1141,18 @@ function speakJob() {
   if (mode === "drive") say(19);
   else if (mode === "work")
     say(
-      stage.story < 5
+      stage.story !== 5
         ? [51, 52, 54, 53, 23][index]
         : voices[index] + (index === 2 ? stage.part : 0),
     );
 }
 function label(arrow, text) {
   const icon = guide.querySelector("svg");
+  guide.style.setProperty(
+    "--dx",
+    ({ left: -22, right: 22, sweep: 22 }[arrow] || 0) + "vmin",
+  );
+  guide.style.setProperty("--dy", ({ up: -20, down: 20 }[arrow] || 0) + "vmin");
   const rotation = { left: 180, up: -90, down: 90, right: 0, sweep: 0 };
   icon.style.transform = "rotate(" + rotation[arrow] + "deg)";
   icon
@@ -1069,24 +1162,25 @@ function label(arrow, text) {
       arrow === "sweep" ? "/controls.svg#sweep" : "/controls.svg#arrow",
     );
   guide.querySelector("label").textContent = text;
+  guide.ariaLabel = text + ". Ketuk untuk dibantu.";
   fill.style.width = "0%";
 }
 function updateSite() {
   const n = stage.job;
-  const lesson = stage.story < 5;
+  const lesson = stage.story !== 5;
   jobSign.textContent =
     stories[stage.story][0] +
     " · " +
     stories[stage.story][1 + Math.min(stage.stars, 2)];
   projects.visible = lesson && mode === "explore";
   house.visible = !lesson;
-  duck.visible = options.step >= 3;
-  littleTower.visible = options.step >= 15;
+  duck.visible = options.town[0] === 3;
+  littleTower.visible = options.town[4] === 3;
   tiles.forEach(({ pond, path, plant }, j) => {
-    pond.visible = options.step > j;
-    path.visible = options.step > 3 + j;
-    path.scale.y = options.step > 6 + j ? 0.14 : 0.27;
-    plant.visible = options.step >= 12;
+    pond.visible = options.town[0] > j;
+    path.visible = options.town[1] > j;
+    path.scale.y = options.town[2] > j ? 0.14 : 0.27;
+    plant.visible = options.town[3] === 3;
     plant.children.slice(-3).forEach((obj, k) => (obj.visible = k === j));
   });
   showRating(stars, stage.stars);
@@ -1133,6 +1227,8 @@ function stopEngine() {
 }
 function release() {
   stopEngine();
+  guide.classList.toggle("moving", assist);
+  freePointer = null;
   drag = null;
   steer = 0;
   spray = false;
@@ -1143,7 +1239,25 @@ function switchMode(next) {
   cancelAnimationFrame(walkFrame);
   clearTimeout(timer);
   release();
+  assist = false;
+  guide.classList.remove("moving");
   mode = next;
+  receiver.visible =
+    passenger.visible =
+    crossing.visible =
+    fossil.visible =
+    surprise.visible =
+      false;
+  $("paints").hidden = true;
+  town.visible = next === "landing";
+  play.visible = next === "sandbox";
+  land.visible = !town.visible;
+  sun.position.set(6, 11, 5);
+  sun.target.position.set(0, 0, 0);
+  scene.fog.density = town.visible ? 0 : play.visible ? 0.006 : 0.013;
+  sun.intensity = 2.4;
+  sky.intensity = 1.75;
+  sky.color.setHex(0xfffaff);
   document.body.className = next;
   document.body.dataset.step = options.step;
   output.textContent = "";
@@ -1259,11 +1373,13 @@ function depart(i) {
   }
   if (rig.scoop) rig.scoop.rotation.z = 0;
   roadView.clear();
-  const destination = stage.story === 5 ? house : projects;
+  const destination = stage.story === 5 ? house : plots[stage.story].plot;
   const view = destination.clone();
+  view.visible = true;
   view.position.set(0, 0, 0);
   view.scale.setScalar(1.2);
   roadView.add(view);
+  chooseFriend();
   routeCargo.visible = true;
   paintCargo(routeCargo);
   label("right", "Geser dan tahan");
@@ -1281,16 +1397,25 @@ function work() {
   rig.root.position.set(homes[index], 0, 0);
   rig.root.rotation.y = 0;
   routeCargo.visible = false;
+  chooseFriend();
+  passenger.scale.setScalar(0.85);
+  passenger.position.set(-3.6, 0, 1.8);
+  passenger.rotation.z = 0;
+  receiver.visible = index === 0 && [1, 3, 5, 8].includes(stage.story);
+  crossing.visible = index === 2 && stage.story === 7;
+  fossil.visible = index === 2 && stage.story === 8;
+  gem.visible = stage.story === 0;
+  chest.visible = !gem.visible;
   depot.visible = true;
   sidePond.visible = smallDuck.visible = stage.story === 0 || stage.story === 4;
   viewTrees.visible = stage.story === 3;
   sack.visible = stage.story === 1 || stage.story === 2 || stage.story === 5;
   forms.visible = index === 1;
   rails.visible = index === 3;
-  workBase.visible = index === 2;
+  workBase.visible = index === 2 && !crossing.visible;
   site.visible = index === 4;
   mast.visible = index === 2;
-  pondFloor.visible = index === 4 && stage.story === 0;
+  pondFloor.visible = index === 4 && [0, 6].includes(stage.story);
   build.visible = index === 2 && stage.story === 5;
   beacon.visible = index === 2 && stage.story === 4;
   tower.forEach((p, j) => {
@@ -1303,7 +1428,7 @@ function work() {
     carrot.visible = j === 1;
     tree.visible = j === 2;
   });
-  if (index === 1 || index === 3) {
+  if (index === 0 || index === 1 || index === 3) {
     paintCargo(rig.target);
   }
   sections.forEach((p, j) => {
@@ -1315,10 +1440,11 @@ function work() {
     impact,
     stage.part,
     options.piles[stage.pile],
+    receiver.visible,
   );
   label(
     directions[index],
-    stage.story < 5
+    stage.story !== 5
       ? stories[stage.story][1 + stage.part]
       : index === 2
         ? ["Fondasi", "Dinding", "Atap"][stage.part]
@@ -1338,6 +1464,16 @@ function paintWork() {
       obj.quaternion.copy(b.quaternion);
     });
   if (index === 0) {
+    surprise.visible = !receiver.visible && u > 0.59;
+    surprise.scale.setScalar(clamp((u - 0.59) * 6));
+    if (stage.story === 8) {
+      for (const [j, b] of sim.bodies.entries()) {
+        const m = target.children[j];
+        const bone = sim.cargo.includes(b);
+        m.geometry = bone ? loads[8][0] : rock;
+        m.material = material(bone ? ivory : sand);
+      }
+    }
     const pose = excavator(0.78 * u);
     tool.rotation.z = pose.boom;
     arm.rotation.z = pose.stick;
@@ -1361,13 +1497,42 @@ function paintWork() {
     const part = stage.part;
     const y = sim.bodies[0].position.y - heights[part] / 2;
     if (stage.story === 4) beacon.position.y = y - ground[part];
+    else if (crossing.visible) {
+      bridge.position.y = y - ground[part] + 0.11;
+    } else if (fossil.visible) skull.position.y = y - ground[part];
     else sections[part].position.y = y;
     tool.position.y = 4.07;
-    arm.scale.y = (6 - y - heights[part]) / 2.18;
+    const hook = crossing.visible
+      ? bridge.position.y + 0.78
+      : y + heights[part];
+    arm.scale.y = (6 - hook) / 2.18;
+    if (fossil.visible && settle > 0.32) {
+      fossil.visible = false;
+      passenger.position.set(2.13, 0.1, -0.44);
+      passenger.scale.setScalar(1.35);
+      burst(innerWidth * 0.65, innerHeight * 0.49, 12);
+    }
   }
-  const distance = Math.max(1, 1.24 / camera.aspect) * (index === 2 ? 1.42 : 1);
+  if (!reduced.matches) {
+    passenger.rotation.z = (settle ? 0.26 : 0.08) * Math.sin(last * 0.009);
+    passenger.position.y = settle ? Math.abs(Math.sin(settle * 9)) * 0.58 : 0;
+  }
+  if (crossing.visible) passenger.position.set(0.28 + settle * 3, 0.33, 0.06);
+  if (stage.story === 6 && index === 3)
+    passenger.position.set(
+      -3.8 + u * 4.2,
+      0.1 + Math.abs(Math.sin(u * 12)) * 0.28,
+      1.97,
+    );
+  if (stage.story === 8 && index === 2 && !fossil.visible) {
+    passenger.position.y = 0.1 + Math.abs(Math.sin(settle * 6)) * 0.48;
+    passenger.rotation.y = Math.sin(settle * 6) * 0.55;
+  } else passenger.rotation.y = 0;
+  const distance =
+    Math.max(1, (receiver.visible ? 1.6 : 1.24) / camera.aspect) *
+    (index === 2 ? 1.42 : 1);
   camera.position.set(3.6, 5.8, 13).multiplyScalar(distance);
-  camera.lookAt(0, index === 2 ? 2.62 : 1.68, 0);
+  camera.lookAt(receiver.visible ? 0.8 : 0, index === 2 ? 2.62 : 1.68, 0);
   fill.style.width = 100 * clamp(sim.progress) + "%";
 }
 function paintDrive() {
@@ -1378,7 +1543,21 @@ function paintDrive() {
       0.035,
     );
   const x = car.x - 11;
+  sun.position.x = x + 6;
+  sun.target.position.x = x;
   rig.root.position.set(x, 0.045, car.z);
+  passenger.scale.setScalar(0.47);
+  passenger.position.set(
+    x + (index === 1 || index === 4 ? 1.19 : -0.25),
+    3.48 + 0.05 * Math.sin(x * 3),
+    car.z + 0.3,
+  );
+  passenger.rotation.z = reduced.matches ? 0 : 0.13 * Math.sin(x * 2);
+  if (!reduced.matches)
+    for (const model of friends) {
+      const paw = model.getObjectByName("paw");
+      if (paw) paw.rotation.z = 0.63 + 0.54 * Math.sin(x * 2);
+    }
   rig.root.rotation.y = -car.heading;
   rig.wheels.forEach(
     (w) => (w.rotation.z = -car.x / (index === 1 || index === 4 ? 0.59 : 0.34)),
@@ -1397,8 +1576,21 @@ function complete() {
     ]);
   }
   const previous = stage;
-  options.step++;
-  stage = journey(options.step);
+  const story = previous.story;
+  const count = outing === null ? options.step - story * 3 + 1 : outing + 1;
+  options.town[story] = Math.max(options.town[story], count);
+  if (outing !== null && count === jobCount(story)) {
+    save();
+    landing();
+    confetti();
+    say(5);
+    return;
+  }
+  if (outing === null) stage = journey(++options.step);
+  else {
+    outing = count;
+    stage = mission(story, count);
+  }
   save();
   burst(innerWidth * 0.5, innerHeight * 0.45, 14);
   if (stage.story === 5 && stage.job === 4 && previous.job === 4) return work();
@@ -1426,9 +1618,20 @@ function loop(now) {
   accumulator += dt;
   while (accumulator >= stepTime) {
     accumulator -= stepTime;
-    if (mode === "drive") drive(car, control, steer);
+    if (mode === "drive") drive(car, assist ? 1 : control, steer);
     else {
-      sim.step(control, spray);
+      if (assist && index === 4) {
+        const dry = sim.wet.findIndex((value) => value < 5);
+        control = [0.07, 0.36, 0.66, 0.95][dry] ?? 1;
+      }
+      sim.step(
+        assist && index !== 4 ? 1 : control,
+        spray || (assist && index === 4),
+      );
+      if (sim.done && !settle) {
+        tone(540, 980, 0.13);
+        setTimeout(() => tone(680, 1080, 0.14), 145);
+      }
       if (sim.done || settle > 0) settle += stepTime;
     }
   }
@@ -1437,7 +1640,11 @@ function loop(now) {
     if (car.x >= 21.98) return work();
   } else {
     paintWork();
-    if (settle > 0.65) return complete();
+    if (
+      settle >
+      (index === 2 && stage.story === 8 ? 1.9 : crossing.visible ? 1.2 : 0.65)
+    )
+      return complete();
   }
   renderer.render(scene, camera);
   frame = requestAnimationFrame(loop);
@@ -1445,19 +1652,30 @@ function loop(now) {
 function pointerDown(e) {
   if (!e.isPrimary || reset.open || win.open) return;
   audio();
+  if (mode === "sandbox") {
+    freePointer = e.pointerId;
+    e.currentTarget.setPointerCapture(freePointer);
+    lastCell = null;
+    return sculpt(e);
+  }
   if (mode === "explore") return navigate(e);
   if (mode === "finish") return win.showModal();
   if (mode === "landing") return;
   e.currentTarget.setPointerCapture(e.pointerId);
+  assist = false;
   drag = { x: e.clientX, y: e.clientY, origin: control, moved: false };
 }
 function pointerMove(e) {
+  if (mode === "sandbox" && freePointer === e.pointerId) return sculpt(e);
   if (!drag || !e.isPrimary || settle > 0) return;
   const dx = e.clientX - drag.x,
     dy = e.clientY - drag.y;
   const unit = Math.min(innerWidth, innerHeight);
   if (!drag.moved && Math.hypot(dx, dy) < 8) return;
-  if (!drag.moved) startEngine();
+  if (!drag.moved) {
+    startEngine();
+    guide.classList.add("moving");
+  }
   drag.moved = true;
   if (mode === "drive") {
     control = T.MathUtils.clamp(dx / (unit * 0.18), -1, 1);
@@ -1468,13 +1686,24 @@ function pointerMove(e) {
     spray = index === 4;
   }
 }
+guide.onkeydown = (e) => {
+  if (e.key !== "Enter" && e.key !== " ") return;
+  e.preventDefault();
+  audio();
+  assist = true;
+  guide.classList.add("moving");
+  speakJob();
+};
 // A released pointer stops the engine. Gravity continues on the physics clock.
 for (const el of [canvas, guide]) {
   el.onpointerdown = pointerDown;
   el.onpointermove = pointerMove;
   el.onpointerup = (e) => {
     if (!e.isPrimary) return;
-    if (drag && !drag.moved) speakJob();
+    if (drag && !drag.moved) {
+      speakJob();
+      assist = el === guide;
+    }
     release();
   };
   el.onpointercancel = el.onlostpointercapture = (e) => {
@@ -1482,6 +1711,7 @@ for (const el of [canvas, guide]) {
   };
 }
 $("back").onclick = () => {
+  if (mode === "sandbox") return landing();
   audio();
   explore();
   promptStory();
@@ -1493,6 +1723,8 @@ function resume() {
   cancelAnimationFrame(frame);
   if (mode === "drive" || mode === "work") frame = requestAnimationFrame(loop);
   else if (mode === "finish") dance(last);
+  else if (mode === "landing") paintLanding();
+  else if (mode === "sandbox") frame = requestAnimationFrame(freeFrame);
 }
 $("reset").onclick = () => {
   release();
@@ -1511,7 +1743,9 @@ function restart() {
   options.step = 0;
   stage = journey(0);
   options.started = true;
-  options.piles = [[], [], [], []];
+  options.piles = options.piles.map(() => []);
+  options.town.fill(0);
+  outing = null;
   save();
   player.position.set(0, 0, 0);
   explore();
@@ -1519,6 +1753,10 @@ function restart() {
 }
 $("restart").onclick = $("newGame").onclick = restart;
 $("view").onclick = () => win.close();
+$("visitTown").onclick = () => {
+  win.close();
+  landing();
+};
 function confetti() {
   if (reduced.matches) return;
   for (let j = 0; j < 95; j++) {
@@ -1575,46 +1813,574 @@ function celebrate() {
   confetti();
   say(5);
 }
-function paintLanding() {
-  const scale = Math.max(1, 1.4 / camera.aspect);
-  camera.position.set(3.5, 5.4, 13).multiplyScalar(scale);
-  camera.lookAt(0, 1.5, 0);
-  const hero = rigs[0];
-  hero.root.visible = true;
-  hero.root.position.set(camera.aspect > 1 ? 0.8 : -1.42, 0, 0);
-  hero.tool.rotation.z = 0;
-  hero.arm.rotation.z = 0.19;
-  hero.scoop.rotation.z = -0.19;
-  hero.target.visible = true;
-  hero.target.position.x = hero.root.position.x - homes[0];
-  const m = simulation(0);
-  hero.target.children.forEach((mesh, i) =>
-    mesh.position.copy(m.bodies[i].position),
+// Town plots and the work scenes share models and paint materials.
+function animal(kind) {
+  const pet = new T.Group();
+  const elephant = kind === 7,
+    dino = kind === 8;
+  const fur = elephant ? 0x869aca : dino ? 0x58ba65 : white;
+  oval(pet, fur, -0.22, 0.61, 0, 0.79, 0.57, 0.54);
+  for (const s of [-1, 1]) {
+    for (const x of [-0.6, 0.28])
+      oval(pet, fur, x, 0.26, s * 0.29, 0.22, 0.3, 0.21);
+    if (!dino) {
+      const ear = oval(
+        pet,
+        fur,
+        0.24,
+        elephant ? 1.08 : 1.68,
+        s * 0.39,
+        elephant ? 0.43 : 0.18,
+        0.58,
+        0.21,
+      );
+      ear.rotation.x = s * 0.24;
+      oval(
+        pet,
+        0xffa6ad,
+        0.32,
+        ear.position.y,
+        s * 0.49,
+        elephant ? 0.31 : 0.1,
+        0.39,
+        0.14,
+      );
+    }
+  }
+  const h = dino ? 1.65 : 1.04;
+  if (dino) {
+    oval(pet, fur, 0.26, 1.03, 0, 0.35, 0.76, 0.36);
+    oval(pet, fur, -1, 0.61, 0, 0.66, 0.24, 0.24).rotation.z = -0.28;
+    for (let i = 0; i < 4; i++)
+      oval(
+        pet,
+        0xff9525,
+        -0.85 + i * 0.28,
+        1.08 + i * 0.06,
+        0,
+        0.13,
+        0.24,
+        0.12,
+      );
+  }
+  oval(pet, fur, 0.53, h, 0, 0.59, 0.55, 0.55);
+  for (const s of [-1, 1]) {
+    oval(pet, black, 0.94, h + 0.13, s * 0.32, 0.1, 0.12, 0.09);
+    oval(pet, white, 0.99, h + 0.18, s * 0.35, 0.04, 0.04, 0.04);
+  }
+  if (elephant) {
+    oval(pet, fur, 1.08, 0.75, 0, 0.18, 0.47, 0.17);
+    oval(pet, fur, 1.22, 0.4, 0, 0.27, 0.15, 0.17);
+  } else
+    oval(pet, dino ? 0x96d94a : 0xff859b, 1.07, h - 0.09, 0, 0.16, 0.12, 0.16);
+  batch(pet);
+  const paw = group(pet, 0.34, 0.81, 0.44);
+  oval(paw, fur, 0.2, 0, 0.17, 0.32, 0.15, 0.17);
+  paw.name = "paw";
+  pet.rotation.y = -0.74;
+  return pet;
+}
+const bunny = animal(6),
+  elephant = animal(7),
+  dino = animal(8);
+const bridge = new T.Group();
+for (let i = -4; i <= 4; i++)
+  box(
+    bridge,
+    i % 2 ? 0xbe6236 : 0xe5954d,
+    i * 0.38,
+    0.1,
+    0,
+    0.36,
+    0.2,
+    1.65,
+    0.04,
   );
-  renderer.render(scene, camera);
+for (const s of [-1, 1]) {
+  for (const x of [-1.52, 0, 1.52])
+    cyl(bridge, white, x, 0.39, s * 0.78, 0.08, 0.79);
+  box(bridge, red, 0, 0.77, s * 0.78, 3.39, 0.13, 0.14, 0.05);
+}
+const town = group(scene);
+const townCamera = new T.OrthographicCamera(-9, 9, 9, -9, 0.1, 90);
+townCamera.position.set(0, 20, 15);
+townCamera.lookAt(0, 0, 0);
+box(town, 0x87c95d, 0, -0.18, 0, 90, 0.35, 90);
+const lanes = group(town);
+for (const s of [-1, 1]) {
+  box(lanes, 0xeac281, s * 0.153, 0, 0, 0.047, 0.02, 1.6);
+  box(lanes, 0xeac281, 0, 0, s * 0.1375, 1.5, 0.023, 0.058);
+}
+const plots = stories.map((_, i) => {
+  const plot = group(town);
+  oval(plot, 0xa5db61, 0, 0, 0, 2.43, 0.12, 1.77);
+  const result = group(plot, 0, 0.12);
+  const friend = group(plot, 0, 0.12);
+  const waiting = group(plot, 0, 0.12);
+  const woods = group(plot);
+  for (const s of [-1, 1]) {
+    const tree = group(woods, s * 1.78, 0, -0.55);
+    cyl(tree, 0x965432, 0, 0.48, 0, 0.13, 0.92);
+    oval(tree, s === 1 ? 0x399654 : 0x59ac35, 0, 1.12, 0, 0.52, 0.72, 0.5);
+    for (let k = 0; k < 4; k++)
+      oval(
+        woods,
+        k % 2 ? white : yellow,
+        s * (1.35 + rand() * 0.6),
+        0.13,
+        rand(),
+        0.09,
+        0.08,
+        0.09,
+      );
+  }
+  batch(woods);
+  if (i === 0 || i === 7) {
+    oval(plot, 0xffd084, 0, 0.11, 0, 1.86, 0.09, 1.39);
+    oval(i ? plot : result, 0x29bde8, 0, 0.17, 0, 1.62, 0.095, 1.2);
+  }
+  if (i === 0) put(friend, duck.clone(), 0, 0.18, 0).scale.setScalar(1.7);
+  if (i === 1 || i === 2) {
+    box(plot, 0xcb914a, 0, 0.11, 0, 3.8, 0.13, 1.39);
+    box(result, steel, 0, 0.08, 0, 3.8, 0.15, 1.42);
+    for (let j = -2; j <= 2; j++)
+      box(result, white, j * 0.75, 0.16, 0, 0.46, 0.03, 0.08);
+    const model = rigs[i === 1 ? 1 : 3].root.clone();
+    model.visible = true;
+    put(friend, model, 0, 0.15, 0).scale.setScalar(0.54);
+    model.rotation.y = -0.36;
+  }
+  if (i === 3)
+    for (const [j, tile] of tiles.entries()) {
+      put(friend, tile.plant.clone(), j - 1, 0, 0).scale.setScalar(0.86);
+      box(result, 0x915534, j - 1, 0, 0, 0.94, 0.25, 1.9, 0.1);
+    }
+  if (i === 4) {
+    put(friend, beacon.clone(), -1.81, 0, 0.37).scale.setScalar(0.85);
+    cyl(result, steel, 0, 0.09, 0, 1.53, 0.17);
+  }
+  if (i === 5) {
+    for (const part of parts) friend.add(part.clone());
+    friend.rotation.y = -0.4;
+    friend.scale.setScalar(0.83);
+    box(result, 0xbd8a51, 0, 0, 0, 3.95, 0.2, 2.67);
+  }
+  if (i >= 6) friend.add([bunny, elephant, dino][i - 6].clone());
+  if (i === 7) result.add(bridge.clone());
+  if (i === 6 || i === 8)
+    for (let j = 0; j < 5; j++)
+      mesh(
+        waiting,
+        rock,
+        i === 6 ? steel : sand,
+        j * 0.52 - 1,
+        0.22,
+        0.61,
+      ).scale.setScalar(0.42);
+  return { plot, result, friend, waiting };
+});
+const lamps = group(town);
+for (const x of [-1, 1])
+  for (const z of [-1, 1]) {
+    const pole = group(lamps, x * 0.185, 0, z * 0.174);
+    cyl(pole, 0x405165, 0, 0.6, 0, 0.065, 1.2);
+    const bulb = oval(pole, 0xffedab, 0, 1.25, 0, 0.2, 0.25, 0.2);
+    bulb.material.emissive.setHex(0xffad22);
+    const light = new T.PointLight(0xffa72c, 4, 3);
+    put(pole, light, 0, 1.32, 0);
+  }
+const lamp = new T.PointLight(0xffc862, 15, 6);
+plots[4].plot.add(lamp);
+lamp.position.set(0, 2, 0.8);
+const rain = group(town);
+for (let i = 0; i < 140; i++)
+  box(
+    rain,
+    0xbceeff,
+    rand() * 34 - 17,
+    rand() * 9,
+    rand() * 26 - 13,
+    0.025,
+    0.32,
+    0.025,
+  ).rotation.z = -0.24;
+batch(rain);
+const puddles = group(town);
+for (let j = 0; j < 18; j++)
+  oval(
+    puddles,
+    0x5abde1,
+    rand() * 24 - 12,
+    0.025,
+    rand() * 18 - 9,
+    0.54,
+    0.016,
+    0.24,
+  );
+const palette = [
+  [red, 0x2787ea, 0x9a54cd, 0x28ae79],
+  [0xffda86, 0x83d5e5, 0xffa1a5, 0xb7e462],
+  [red, 0x119abc, 0x7149ac, 0x30af66],
+  [0xff6c86, 0xffb423, 0xb674ff, white],
+];
+const paintTargets = [rigs[1].base, parts[1], parts[2], garden[0].top];
+paintTargets.forEach((root, i) => {
+  const original = material(palette[i][0]);
+  const paint = original.clone();
+  const targets =
+    i === 0
+      ? [root, plots[1].friend, fleet]
+      : i === 3
+        ? [...garden.map((g) => g.top), projects, plots[3].friend]
+        : [root, sections[i], plots[5].friend];
+  for (const target of targets)
+    target.traverse((m) => {
+      if (m.material === original) m.material = paint;
+    });
+  const button = document.createElement("button");
+  button.textContent = ["🚚", "🏠", "🏡", "🌼"][i];
+  button.ariaLabel = ["Warna truk", "Warna rumah", "Warna atap", "Warna bunga"][
+    i
+  ];
+  $("paints").append(button);
+  function apply() {
+    paint.color.setHex(palette[i][options.colors[i]]);
+    button.style.setProperty("--paint", "#" + paint.color.getHexString());
+  }
+  button.onclick = () => {
+    options.colors[i] = (options.colors[i] + 1) % 4;
+    apply();
+    save();
+    tone(400, 720, 0.14);
+    paintLanding();
+  };
+  apply();
+});
+$("paint").onclick = () => {
+  $("paints").hidden = !$("paints").hidden;
+  paintLanding();
+};
+$("weather").onclick = () => {
+  options.weather = (options.weather + 1) % 3;
+  save();
+  paintLanding();
+};
+function townFrame(now) {
+  const t = reduced.matches ? 0 : now / 1000;
+  rain.position.y = -((t * 5) % 3);
+  plots.forEach(({ friend }, i) => {
+    const done = options.town[i] === jobCount(i);
+    if (i === 3 || i === 4 || i === 5) return;
+    friend.position.y =
+      (i === 7 && done ? 0.35 : 0.12) +
+      (i === 1 || i === 2
+        ? 0
+        : (done ? 0.3 : 0.07) * Math.abs(Math.sin(t * 3 + i)));
+    friend.position.x =
+      i === 7 && !done ? -1.14 : done ? Math.sin(t * 1.5) * 0.61 : 0;
+    friend.rotation.z = done ? 0.09 * Math.sin(t * 4) : 0;
+  });
+  renderer.render(scene, townCamera);
+  if (!reduced.matches) frame = requestAnimationFrame(townFrame);
+}
+function paintLanding() {
+  cancelAnimationFrame(frame);
+  const h = Math.max(16, 16 / camera.aspect),
+    w = h * camera.aspect;
+  Object.assign(townCamera, {
+    left: -w / 2,
+    right: w / 2,
+    top: h / 2,
+    bottom: -h / 2,
+  });
+  townCamera.updateProjectionMatrix();
+  lanes.scale.set(w, 1, h);
+  plots.forEach(({ plot, result, friend, waiting }, i) => {
+    plot.position.set(
+      ((i % 3) - 1) * w * 0.3067,
+      0,
+      (((Math.floor(i / 3) - 1) * 0.22 - 0.02) * h) / 0.8,
+    );
+    plot.scale.setScalar(Math.min(w / 18, h / 17));
+    const done = options.town[i] === jobCount(i);
+    result.visible = done;
+    waiting.visible = !done;
+    if (i === 3)
+      friend.scale.setScalar(done ? 1 : options.weather === 0 ? 0.76 : 0.55);
+    if (i === 5)
+      friend.children.forEach(
+        (p, j) => (p.visible = done || j < 2 || !$("paints").hidden),
+      );
+    if (i === 8) friend.scale.setScalar(done ? 1.14 : 0.66);
+  });
+  const weather = options.weather;
+  $("weather").textContent = ["☀️", "🌧️", "🌙"][weather];
+  lamps.visible = lamp.visible = weather === 2;
+  for (const pole of lamps.children) {
+    pole.position.x = Math.sign(pole.position.x) * w * 0.185;
+    pole.position.z = Math.sign(pole.position.z) * h * 0.174;
+  }
+  sun.intensity = [2.4, 1.1, 0.32][weather];
+  sky.intensity = [1.75, 1.45, 0.85][weather];
+  sky.color.setHex([0xfffaff, 0xc6e2ff, 0x6695ff][weather]);
+  rain.visible = puddles.visible = weather === 1;
+  townFrame(performance.now());
 }
 function landing() {
+  outing = null;
+  stage = journey(options.step);
   switchMode("landing");
   stopVoice();
   $("continue").disabled = !options.started;
   $("cards").replaceChildren();
   stories.forEach(([name], j) => {
-    const tile = document.createElement("div");
-    const icon =
-      j === 5 ? new Image() : buttons[order[j]].firstChild.cloneNode();
-    if (j === 5) icon.src = "/house.svg";
-    icon.alt = "";
-    const count = stage.story > j ? 3 : j === stage.story ? stage.stars : 0;
-    tile.className =
-      j > stage.story ? "locked" : j === stage.story ? "here" : "";
-    tile.append(icon, name);
+    const tile = document.createElement("button");
+    const count = options.town[j];
     const rating = document.createElement("small");
-    showRating(rating, j > stage.story ? null : count);
-    tile.append(rating);
+    showRating(rating, j === 5 ? journey(15 + count).stars : count);
+    const tag = document.createElement("b");
+    tag.append(name, rating);
+    tile.append(tag);
+    tile.ariaLabel = name + ", " + rating.ariaLabel;
+    if (j === stage.story) tile.className = "here";
+    tile.onclick = () => {
+      audio();
+      options.started = true;
+      save();
+      if (j !== stage.story || stage.job === 5) {
+        outing = count === jobCount(j) ? 0 : count;
+        stage = mission(j, outing);
+      }
+      explore();
+      promptStory();
+    };
     $("cards").append(tile);
   });
   paintLanding();
 }
+const receiver = rigs[1].root.clone();
+receiver.children[rigs[1].root.children.indexOf(routeCargo)].visible = false;
+receiver.position.set(4.75, 0, -0.44);
+receiver.scale.setScalar(0.58);
+scene.add(receiver);
+const passenger = group(scene);
+const friends = [duck.clone(), bunny.clone(), elephant.clone(), dino.clone()];
+passenger.add(...friends);
+const crossing = group(scene, 2.13, 0, -0.44);
+oval(crossing, 0x24bbf5, 0, 0, 0, 1.56, 0.12, 3.8);
+for (const s of [-1, 1])
+  box(crossing, 0xa3d35e, s * 1.9, 0, 0, 1.1, 0.22, 2.9, 0.08);
+crossing.add(bridge);
+const fossil = group(scene, 2.13, 0, -0.44);
+const ivory = 0xfff3ce;
+for (const s of [-1, 1]) {
+  for (const x of [-0.69, 0.32]) {
+    bar(fossil, ivory, x, 0.12, x + 0.1, 0.96, s * 0.29, 0.14);
+    oval(fossil, ivory, x, 0.1, s * 0.29, 0.23, 0.11, 0.15);
+  }
+}
+bar(fossil, ivory, -1.57, 0.56, 0.36, 1.14, 0, 0.13);
+for (let i = 0; i < 5; i++)
+  mesh(
+    fossil,
+    new T.TorusGeometry(0.37, 0.052, 6, 20),
+    ivory,
+    i * 0.22 - 0.69,
+    0.93,
+    0,
+  ).rotation.y = Math.PI / 2;
+const skull = group(fossil);
+bar(skull, steel, 0, 2.75, 0.93, 2.56, 0, 0.05);
+for (const x of [-1.1, 1.1]) bar(bridge, steel, 0, 0.91, x, 0.23, 0, 0.05);
+bar(skull, ivory, 0.36, 1.14, 0.81, 2.19, 0, 0.19);
+oval(skull, ivory, 0.95, 2.24, 0, 0.56, 0.47, 0.41);
+oval(skull, ivory, 1.36, 2.07, 0, 0.42, 0.22, 0.34);
+for (const s of [-1, 1])
+  oval(skull, black, 1.04, 2.28, s * 0.38, 0.14, 0.15, 0.05);
+const surprise = group(scene, 2, 0, -0.4);
+const gem = mesh(
+  surprise,
+  new T.OctahedronGeometry(0.54),
+  0x46faff,
+  0,
+  0.43,
+  0,
+);
+const chest = group(surprise);
+box(chest, 0x974a2a, 0, 0.34, 0, 1, 0.65, 0.68, 0.12);
+for (const x of [-0.33, 0.33]) box(chest, yellow, x, 0.34, 0, 0.1, 0.69, 0.71);
+box(chest, yellow, 0, 0.44, 0.35, 0.21, 0.21, 0.04);
+function chooseFriend() {
+  const id = [0, 1, 2, 1, 0, 2, 1, 2, 3][stage.story];
+  friends.forEach((model, j) => (model.visible = j === id));
+  passenger.rotation.y = 0;
+  passenger.visible = true;
+}
+const play = group(scene);
+const sandboxCamera = new T.PerspectiveCamera(42, 1, 0.1, 90);
+const cells = [];
+const blocks = [];
+let brush = 0,
+  lastCell,
+  freePointer;
+const toys = [
+  rock,
+  new T.OctahedronGeometry(),
+  new T.TorusGeometry(0.7, 0.28, 8, 16),
+];
+for (let z = -4; z <= 4; z++)
+  for (let x = -6; x <= 6; x++) {
+    const soil = box(
+      play,
+      rand() < 0.5 ? 0xefad54 : 0xf6b95b,
+      x,
+      -0.5,
+      z,
+      1.01,
+      3,
+      1.01,
+    );
+    const puddle = oval(play, 0x29bde8, x, 0.15, z, 0.72, 0.07, 0.72);
+    puddle.visible = false;
+    const cell = { soil, puddle, x, z };
+    if ((x + z * 3 + 20) % 5 === 0) {
+      const j = cells.length % 4;
+      const treasure =
+        j === 3
+          ? group(play, x, 0.4, z)
+          : mesh(play, toys[j], [yellow, 0xd74ff4, white][j], x, 0.56, z);
+      if (j === 3) {
+        box(treasure, red, 0, 0, 0, 1.8, 0.65, 0.92, 0.12);
+        box(treasure, glass, 0.15, 0.48, 0, 0.93, 0.48, 0.8, 0.1);
+        for (const k of [-1, 1])
+          cyl(treasure, black, k * 0.52, -0.31, 0, 0.28, 1.03, true);
+      }
+      treasure.scale.setScalar(0.38);
+      cell.treasure = treasure;
+    }
+    cells.push(cell);
+  }
+for (let i = 0; i < 32; i++) {
+  const block = box(
+    play,
+    [red, yellow, 0x2787ea, 0x45bc7a][i % 4],
+    0,
+    0,
+    0,
+    0.91,
+    0.9,
+    0.91,
+    0.08,
+  );
+  block.visible = false;
+  blocks.push(block);
+}
+function placeBlock(cell) {
+  const block = blocks.find((b) => !b.visible);
+  const stack = blocks.filter((b) => b.visible && b.userData.cell === cell);
+  if (!block || stack.length >= 4) return;
+  block.visible = true;
+  block.userData.cell = cell;
+  block.rotation.set(0, 0, 0);
+  block.position.set(
+    cell.x,
+    cell.soil.position.y + 1.95 + stack.length * 0.9,
+    cell.z,
+  );
+}
+for (const i of [43, 44, 45, 44]) placeBlock(cells[i]);
+function topple(cell) {
+  for (const block of blocks)
+    if (block.visible && block.userData.cell === cell) {
+      block.userData.cell = null;
+      block.userData.speed = 2 + rand() * 3;
+      block.userData.spin = rand() * 6 - 3;
+    }
+}
+function freeFrame(now) {
+  const dt = Math.min(0.08, (now - last) / 1000);
+  last = now;
+  for (const block of blocks)
+    if (block.visible && !block.userData.cell) {
+      const v = block.userData;
+      v.speed -= 12 * dt;
+      block.position.y += v.speed * dt;
+      block.position.x += v.spin * dt;
+      block.rotation.z += v.spin * dt;
+      if (block.position.y < 0) block.visible = false;
+    }
+  renderer.render(scene, sandboxCamera);
+  frame = blocks.some((b) => b.visible && !b.userData.cell)
+    ? requestAnimationFrame(freeFrame)
+    : 0;
+}
+function sculpt(e) {
+  const ray = new T.Raycaster();
+  ray.setFromCamera(
+    {
+      x: (2 * e.clientX) / innerWidth - 1,
+      y: 1 - (2 * e.clientY) / innerHeight,
+    },
+    sandboxCamera,
+  );
+  const hit = ray
+    .intersectObjects(play.children, false)
+    .find((h) => h.object.visible);
+  if (!hit) return;
+  const { x, z } = hit.object.position;
+  const cell = cells.find((c) => c.x === x && c.z === z);
+  if (!cell || cell === lastCell) return;
+  lastCell = cell;
+  if (brush === 3) placeBlock(cell);
+  else {
+    topple(cell);
+    const { soil, puddle, treasure } = cell;
+    if (brush === 0) soil.position.y = Math.max(-1.45, soil.position.y - 0.55);
+    if (brush === 1) soil.position.y = Math.min(1.2, soil.position.y + 0.45);
+    puddle.visible = brush === 2;
+    puddle.position.y = soil.position.y + 1.52;
+    if (
+      brush === 0 &&
+      treasure &&
+      !treasure.userData.found &&
+      soil.position.y < -1.2
+    ) {
+      treasure.userData.found = true;
+      burst(e.clientX, e.clientY, 5);
+      say(1);
+    }
+  }
+  tone(180 + brush * 60, 420, 0.1);
+  if (!frame) {
+    last = performance.now();
+    frame = requestAnimationFrame(freeFrame);
+  }
+}
+for (const [i, name] of [
+  "Gali",
+  "Tumpuk pasir",
+  "Siram",
+  "Balok",
+  "Robohkan",
+].entries()) {
+  const b = document.createElement("button");
+  b.textContent = ["⛏️", "🪣", "💦", "🧱", "🔨"][i];
+  b.ariaLabel = name;
+  b.ariaPressed = String(i === brush);
+  b.onclick = () => {
+    brush = i;
+    for (const item of $("tools").children)
+      item.ariaPressed = String(item === b);
+    tone(290, 540, 0.12);
+  };
+  $("tools").append(b);
+}
+$("free").onclick = () => {
+  audio();
+  switchMode("sandbox");
+  frame = 0;
+  resize();
+};
 function promptStory() {
   if (stage.job < 5) say(46 + stage.job);
 }
@@ -1623,7 +2389,8 @@ $("continue").onclick = () => {
   explore();
   promptStory();
 };
-$("fresh").onclick = () => (options.step > 0 ? reset.showModal() : restart());
+$("fresh").onclick = () =>
+  options.town.some(Boolean) ? reset.showModal() : restart();
 $("menu").onclick = landing;
 $("next").onclick = () => {
   $("unlock").close();
@@ -1640,11 +2407,21 @@ function resize() {
   renderer.setSize(innerWidth, innerHeight);
   camera.aspect = mapCamera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
+  sandboxCamera.aspect = camera.aspect;
+  sandboxCamera.position
+    .set(0, 14, 10)
+    .multiplyScalar(Math.max(1, 1.2 / camera.aspect));
+  sandboxCamera.lookAt(0, 0.8, 0);
+  sandboxCamera.updateProjectionMatrix();
   mapCamera.position
     .set(0, 15, 16)
     .multiplyScalar(Math.max(1, 1.2 / mapCamera.aspect));
   mapCamera.lookAt(0, 0, 0);
   mapCamera.updateProjectionMatrix();
+  if (mode === "sandbox") {
+    cancelAnimationFrame(frame);
+    freeFrame(performance.now());
+  }
   if (mode === "explore") renderer.render(scene, mapCamera);
   if (mode === "landing") paintLanding();
   if (mode === "finish" && reduced.matches) dance(0);

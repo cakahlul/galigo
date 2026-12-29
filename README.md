@@ -9,15 +9,15 @@
 
 # GaliGo! | Gali. Angkat. Bangun!
 
-**Dig a pond for a duck. Help a garden grow. Build a home with Gogo.**
+**Dig a pond for a duck, build a bridge for an elephant, or unearth a dinosaur.**
 
-GaliGo! is a 3D construction game for little hands. Your child drives the machines, moves real loads of loose stones, and hears encouragement in Bahasa Indonesia. Start with one finger and an excavator.
+GaliGo! is a 3D construction game for little hands. Children can steer five machines through **9 stories and 31 jobs**, earn **27 stars**, or explore the sandbox at their own pace. Gogo gives spoken instructions and encouragement in Bahasa Indonesia.
 
 ## Meet the crew
 
-![The six stories in order, from Kolam Bebek to Rumah Kita](docs/route.png)
+![Gogo’s town with nine playable projects, weather and paint controls, and the sandbox button](docs/town.png)
 
-Each story has **three stars**. Fill all three to unlock the next story. After five stories, the whole crew comes together for **Rumah Kita**.
+Each story has **three stars**. Tap any project in the miniature town to play it, or follow the six-story route with **Mulai baru** and **Lanjutkan**. Completed projects stay in town. Choosing a different project keeps your place on the route.
 
 | Story | What you build | How to move |
 | --- | --- | --- |
@@ -27,19 +27,26 @@ Each story has **three stars**. Fill all three to unlock the next story. After f
 | **04 · Kebun Gogo** | Dig a garden, deliver compost and water the plants. | Drag left, drag up, then sweep. |
 | **05 · Menara Lampu** | Deliver stone, level the base and lower the tower. | Drag up, right, then down. |
 | **06 · Rumah Kita** | Prepare the site, grade the fill, then lower the foundation, walls and roof. | Switch machines as the build progresses. |
+| **07 · Tolong Kelinci** | Dig out rocks, clear a path and fill the rabbit’s pool. | Drag left, push right, then sweep. |
+| **08 · Jembatan Gajah** | Deliver stone, grade the bank and lower the elephant’s bridge. | Drag up, right, then down. |
+| **09 · Taman Dino** | Uncover bones, deliver them and attach the skull. | Drag left, up, then down. |
 
 ## Play together
 
+**Main bebas** opens a sandbox. Tap or drag to dig for toys, pile sand, splash water, stack blocks and knock them over. The sandbox lasts until the page reloads.
+
+Use the palette to change the truck, walls, roof and flowers. Tap the weather button for sun, rain or a night visit. The town remembers your choices on this device.
+
 | Drive to the site | Take the controls |
 | :---: | :---: |
-| ![Driving the yellow excavator along the marked road](docs/drive.png) | ![Excavator bucket over the pond with the left drag cue](docs/dig.png) |
-| Drag right and hold. Slide up or down to steer. Release to brake. | Follow the gold arrow. Short drags work too. Tap to hear the instruction again. |
+| ![Driving the yellow excavator along the marked road](docs/drive.png) | ![Excavator lifting dinosaur bones beside the waiting dump truck](docs/fossils.png) |
+| Drag right and hold. Slide up or down to steer. Release to brake. | Follow the gold arrow. Short drags work too. Tap the scene to hear the instruction again, or tap the arrow for help. |
 
 **First visit?** [Open GaliGo!](https://galigo-gg.vercel.app/) in landscape and choose **Mulai baru**. Tap the ground to walk. The green ring shows which machine to visit. Its matching yellow button works too.
 
-**Coming back?** Choose **Lanjutkan**. The browser saves progress after each job. The house button leaves a job, the grid opens the menu, and the round arrow asks before resetting. Earlier free-play saves stay separate.
+**Coming back?** Choose **Lanjutkan**. The browser saves progress after each job. The house button leaves a job, the grid opens the menu, and the round arrow asks before resetting. Tap an animal project in town to resume it. Clearing browser storage removes saved progress.
 
-**Finished the house?** Watch all five machines dance. Choose **Lihat rumah** to admire the build or **Main lagi** for another adventure.
+**Finished the house?** Watch all five machines dance. Choose **Kota Gogo** to return to town with your stars, **Lihat rumah** to admire the build, or **Main lagi** to reset progress.
 
 ## Listen for Gogo
 
@@ -61,23 +68,24 @@ For Vercel, import this repository with the **Vite** preset. Build with `npm run
 <details>
 <summary><strong>How the machines work</strong></summary>
 
-Three.js renders the yard. Cannon-es runs a fixed 60 Hz simulation for material collisions, water particles and suspended loads. Finger movement controls the drive and guided machine joints. The game remembers where the truck deposited each load for the bulldozer. Grading and compaction are simplified for play.
+Three.js renders the town and work sites with textured terrain, reflective water, moving shadows and nighttime streetlights. Cannon-es runs a fixed 60 Hz simulation for material collisions, water particles and suspended loads. Finger movement controls the drive and guided machine joints. On shared jobs, the excavator guides its load into the truck bed. The game saves the dumped pile for the bulldozer. Grading and compaction are simplified for play.
 
 </details>
 
 <details>
 <summary><strong>Test the game</strong></summary>
 
-Run `node tests/physics.js` to check steering and all 22 jobs at different drag speeds.
+Run `node tests/physics.js` to check steering and all 31 jobs at different drag speeds.
 
 For browser checks, install Playwright with `npm install --no-save playwright` and `npx playwright install chromium`. Start `npm run build && npx vite preview`, then run these in another terminal.
 
 ```sh
 node tests/audio.cjs
 node tests/smoke.cjs
+node tests/town.cjs
 ```
 
-For a shorter run, use `STEP=19 END=22 node tests/smoke.cjs` to test house assembly and restart. Set `WEBKIT=1` with Playwright WebKit installed to test that engine.
+For a shorter run, use `STEP=19 END=22 node tests/smoke.cjs` to test house assembly and restart. The audio and smoke tests also support `WEBKIT=1` with Playwright WebKit installed. The town test uses Chromium.
 
 </details>
 

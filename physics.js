@@ -52,6 +52,7 @@ export function simulation(
   impact = () => {},
   section = 0,
   gravel = [],
+  transfer = false,
 ) {
   const world = new World({ gravity: new Vec3(0, -9.81, 0), allowSleep: true });
   world.defaultContactMaterial.friction = 0.48;
@@ -77,7 +78,8 @@ export function simulation(
   }
   add(new Box(new Vec3(30, 0.5, 30)), 0, -0.5, 0);
   let driver;
-  let loadInBucket = [], dumped = false;
+  let loadInBucket = [],
+    dumped = false;
   let rope,
     landed = false;
   const wet = [0, 0, 0, 0];
@@ -184,6 +186,9 @@ export function simulation(
     touched = false;
   const state = {
     bodies,
+    get cargo() {
+      return loadInBucket;
+    },
     wet,
     position,
     progress: 0,
@@ -205,15 +210,20 @@ export function simulation(
         // Hold the nearest soil inside the curling bucket until it tips.
         if (!loadInBucket.length && t >= 0.29) {
           const mouth = new Vec3(pose.x - 0.61, pose.y - 0.5, -0.44);
-          loadInBucket = bodies.slice().sort((a, b) =>
-            a.position.distanceSquared(mouth) - b.position.distanceSquared(mouth)
-          ).slice(0, 6);
+          loadInBucket = bodies
+            .slice()
+            .sort(
+              (a, b) =>
+                a.position.distanceSquared(mouth) -
+                b.position.distanceSquared(mouth),
+            )
+            .slice(0, 6);
         }
         if (!dumped) {
           dumped = t >= 0.68;
           loadInBucket.forEach((b, j) => {
             b.wakeUp();
-            b.collisionFilterMask = dumped ? -1 : 0;
+            b.collisionFilterMask = dumped && !transfer ? -1 : 0;
             if (dumped) {
               b.velocity.set(1.6, -1, 0);
               return;
@@ -261,8 +271,25 @@ export function simulation(
       world.step(dt);
       if (vehicle === 0) {
         state.progress = position;
-        state.done = dumped && position > 0.95 &&
-          loadInBucket.every((b) => b.position.y < 1.3);
+        if (transfer && dumped) {
+          // Guide the falling load into the smaller truck bed.
+          for (const [j, b] of loadInBucket.entries()) {
+            const slot = 4.05 + 0.45 * (j % 2);
+            b.velocity.x = (slot - b.position.x) * 12;
+            if (b.position.y <= 2) {
+              b.position.y = 2;
+              b.velocity.y = 0;
+            }
+          }
+        }
+        state.done =
+          dumped &&
+          position > 0.95 &&
+          loadInBucket.every((b) =>
+            transfer
+              ? b.position.y === 2 && b.position.x > 3.91
+              : b.position.y < 1.3,
+          );
       } else if (vehicle === 1) {
         state.progress = bodies.filter((b) => b.position.y < 1).length / 24;
         state.done =
