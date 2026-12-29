@@ -40,9 +40,9 @@ Use the palette to change the truck, walls, roof and flowers. Tap the weather bu
 | Drive to the site | Take the controls |
 | :---: | :---: |
 | ![Driving the yellow excavator along the marked road](docs/drive.png) | ![Excavator lifting dinosaur bones beside the waiting dump truck](docs/fossils.png) |
-| Drag right and hold. Slide up or down to steer. Release to brake. | Follow the gold arrow. Short drags work too. Tap the scene to hear the instruction again, or tap the arrow for help. |
+| Drag the machine right and hold. Slide up or down to steer. Release to brake. | Drag the tool in the direction shown. Tap the machine for help. |
 
-**First visit?** [Open GaliGo!](https://galigo-gg.vercel.app/) in landscape and choose **Mulai baru**. Tap the ground to walk. The green ring shows which machine to visit. Its matching yellow button works too.
+**First visit?** [Open GaliGo!](https://galigo-gg.vercel.app/) in landscape and choose **Mulai baru**. Tap the ground to walk. The green ring shows which machine to visit. Tap the machine itself. After five idle seconds a hand shows where to start. It disappears when you touch the machine.
 
 **Coming back?** Choose **Lanjutkan**. The browser saves progress after each job. The house button leaves a job, the grid opens the menu, and the round arrow asks before resetting. Tap an animal project in town to resume it. Clearing browser storage removes saved progress.
 
@@ -50,7 +50,7 @@ Use the palette to change the truck, walls, roof and flowers. Tap the weather bu
 
 ## Learn about materials
 
-Tap the picture in the top left during a job to hear Gogo explain the material in Indonesian. Compare sand with gravel, find leaf fragments in compost and watch the soil darken as it gets wet. Tap the arrow to hear how the machine works and get help moving it.
+Tap the picture in the top left during a job to hear Gogo explain the material in Indonesian. Compare sand with gravel, find leaf fragments in compost and watch the soil darken as it gets wet. Tap the machine to hear how the machine works and get help moving it.
 
 The truck opens its tailgate to tip loose loads and lowers its bed before leaving. Fossils travel in a crate. A hoist lifts the crate from the stationary truck and sets it down gently.
 

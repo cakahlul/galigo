@@ -270,9 +270,8 @@
     footer {
       pointer-events: none;
     }
-    nav,
-    #guide {
-      pointer-events: auto;
+    nav button {
+      pointer-events: none;
     }
     #guide {
       display: grid;
@@ -454,20 +453,6 @@
     .explore output {
       top: 28%;
     }
-    #guide b {
-      display: inline-block;
-      animation: prompt 1.35s ease-in-out infinite;
-    }
-    @keyframes prompt {
-      50% {
-        transform: scale(1.45);
-      }
-    }
-    @media (prefers-reduced-motion: reduce) {
-      #guide b {
-        animation: none;
-      }
-    }
     @media (max-aspect-ratio: 1/1) {
       .explore output {
         top: 32%;
@@ -610,9 +595,6 @@
       height: auto;
       filter: drop-shadow(0 3px 3px #14294e88);
     }
-    #hand[hidden] {
-      display: none;
-    }
     @media (max-width: 540px) {
       .landing aside {
         gap: 3px;
@@ -736,7 +718,7 @@
     </button>
     <footer>
       <nav aria-label="Urutan kendaraan"></nav>
-      <div id="guide" role="button" tabindex="0">
+      <div id="guide">
         <div>
           <b
             ><svg class="control" aria-hidden="true" viewBox="0 0 40 40">

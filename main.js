@@ -1202,7 +1202,7 @@ function action(text) {
       : text;
   if (actionLabel.textContent === cue) return;
   actionLabel.textContent = cue;
-  guide.ariaLabel = cue + ". Ketuk untuk dibantu.";
+  canvas.ariaLabel = cue + ". Ketuk alat berat untuk dibantu.";
 }
 const jobSign = document.querySelector("#chapter b");
 const jobs = [
@@ -1233,7 +1233,6 @@ function makeHand() {
   const el = view.domElement;
   el.id = "hand";
   el.setAttribute("aria-hidden", "true");
-  document.body.append(el);
   const world = new T.Scene();
   const lens = new T.OrthographicCamera(-2.5, 2.5, 2.5, -2.5, 0.1, 20);
   lens.position.z = 8;
@@ -1275,48 +1274,62 @@ function makeHand() {
   };
 }
 
+function machinePoint() {
+  const point = new T.Vector3();
+  if (mode === "explore") {
+    point.copy(pads[order[stage.job]].position);
+    point.y = 1;
+    return point.project(mapCamera);
+  }
+  if (mode === "drive") rig.base.localToWorld(point.set(0, 1.4, 0));
+  else if (sim.crate) crate.getWorldPosition(point);
+  else if (rig.scoop) rig.scoop.localToWorld(point.set(-0.35, -0.65, 0));
+  else if (rig.hook) rig.hook.getWorldPosition(point);
+  else {
+    if (index === 1) point.set(1.4, 0.7, 1);
+    if (index === 3) point.set(2.26, 0.8, 0);
+    if (index === 4) point.set(2.35, 2.46, 0);
+    rig.tool.localToWorld(point);
+  }
+  return point.project(camera);
+}
+let needsHint = false;
+function dismissHint() {
+  needsHint = false;
+  resetHint();
+}
 function resetHint() {
   clearTimeout(hintTimer);
   cancelAnimationFrame(hintFrame);
-  if (hand) hand.el.hidden = true;
-  if (!document.hidden) hintTimer = setTimeout(showHint, hintDelay);
+  hand?.el.remove();
+  if (needsHint && !document.hidden)
+    hintTimer = setTimeout(showHint, hintDelay);
 }
 function showHint() {
-  if (
-    drag ||
-    freePointer != null ||
-    assist ||
-    document.querySelector("dialog[open]")
-  )
+  if (drag || assist || settle || document.querySelector("dialog[open]"))
     return;
-  let target;
-  if (mode === "landing") target = options.started ? $("continue") : $("fresh");
-  else if (mode === "explore")
-    target = document.querySelector("nav button:enabled");
-  else if (mode === "finish") return;
-  const swipe = mode === "work" || mode === "drive";
-  if (swipe && settle) return;
-  const bounds = target?.getBoundingClientRect();
-  const x = bounds ? bounds.x + bounds.width / 2 : innerWidth / 2;
-  const y = bounds ? bounds.y + bounds.height / 2 : innerHeight * 0.44;
-  const direction = swipe ? gesture : mode === "sandbox" ? "right" : "";
-  const distance = Math.min(innerWidth, innerHeight) * 0.4;
+  const point = machinePoint();
+  const x = ((1 + point.x) * innerWidth) / 2;
+  const y = ((1 - point.y) * innerHeight) / 2;
+  const direction = mode === "explore" ? "" : gesture;
+  const distance =
+    Math.min(innerWidth, innerHeight) * (mode === "drive" ? 0.2 : 0.38);
   const dx = ({ left: -1, right: 1, sweep: 1 }[direction] || 0) * distance;
   const dy = ({ up: -1, down: 1 }[direction] || 0) * distance;
   hand ??= makeHand();
   const { el } = hand;
-  el.hidden = false;
-  const flip = y + el.offsetWidth > innerHeight;
+  document.body.append(el);
+  const flip = y + dy + el.offsetWidth > innerHeight;
   el.style.left = x + "px";
   el.style.top = y + "px";
   const start = performance.now();
   function animate(now) {
-    const t = reduced.matches ? 0.5 : ((now - start) % 2600) / 2600;
+    const t = reduced.matches ? 0.18 : ((now - start) % 2600) / 2600;
     const press = clamp(Math.min((t - 0.08) * 8, (0.9 - t) * 8));
     const travel =
       direction === "sweep"
-        ? -0.5 * Math.cos(2 * Math.PI * clamp((t - 0.18) / 0.62))
-        : T.MathUtils.smoothstep(t, 0.2, 0.58) - 0.5;
+        ? 0.5 - 0.5 * Math.cos(2 * Math.PI * clamp((t - 0.18) / 0.62))
+        : T.MathUtils.smoothstep(t, 0.2, 0.58);
     el.style.opacity = clamp(Math.min(t, 1 - t) * 10);
     el.style.transform = `translate(${dx * travel}px, ${dy * travel}px) translate(-42%, -14.6%) rotate(${flip ? 180 : -12}deg) scale(${1.08 - press * 0.13})`;
     hand.draw(press);
@@ -1425,6 +1438,9 @@ function switchMode(next) {
   release();
   assist = false;
   mode = next;
+  needsHint = ["explore", "drive", "work"].includes(next);
+  canvas.tabIndex = next === "drive" || next === "work" ? 0 : -1;
+  canvas.removeAttribute("aria-label");
   resetHint();
   slings.visible =
     groundSand.visible =
@@ -1520,6 +1536,7 @@ function visit(i) {
     b.animate([{ scale: 1 }, { scale: 1.18 }, { scale: 1 }], 500);
     return;
   }
+  dismissHint();
   const [x, z] = parking[i];
   walk(x * 0.69, z + (z < 0 ? 1.74 : -1.8), i);
 }
@@ -1951,6 +1968,23 @@ function pointerDown(e) {
   if (mode === "explore") return navigate(e);
   if (mode === "finish") return win.showModal();
   if (mode === "landing") return;
+  const pointer = new T.Vector2(
+    (2 * e.clientX) / innerWidth - 1,
+    1 - (2 * e.clientY) / innerHeight,
+  );
+  const point = machinePoint();
+  const ray = new T.Raycaster();
+  ray.setFromCamera(pointer, camera);
+  // Give small tools like the hook and nozzle a toddler-sized touch area.
+  if (
+    Math.hypot(
+      e.clientX - ((1 + point.x) * innerWidth) / 2,
+      e.clientY - ((1 - point.y) * innerHeight) / 2,
+    ) > 36 &&
+    !ray.intersectObject(rig.root).length
+  )
+    return;
+  dismissHint();
   e.currentTarget.setPointerCapture(e.pointerId);
   assist = false;
   drag = { x: e.clientX, y: e.clientY, origin: control, moved: false };
@@ -1975,29 +2009,29 @@ function pointerMove(e) {
     spray = index === 4;
   }
 }
-guide.onkeydown = (e) => {
+canvas.onkeydown = (e) => {
+  if (mode !== "drive" && mode !== "work") return;
   if (e.key !== "Enter" && e.key !== " ") return;
   e.preventDefault();
+  dismissHint();
   audio();
   assist = true;
   speakJob();
 };
 // A released pointer stops the engine. Gravity continues on the physics clock.
-for (const el of [canvas, guide]) {
-  el.onpointerdown = pointerDown;
-  el.onpointermove = pointerMove;
-  el.onpointerup = (e) => {
-    if (!e.isPrimary) return;
-    if (drag && !drag.moved) {
-      assist = el === guide;
-      speakJob();
-    }
-    release();
-  };
-  el.onpointercancel = el.onlostpointercapture = (e) => {
-    if (e.isPrimary) release();
-  };
-}
+canvas.onpointerdown = pointerDown;
+canvas.onpointermove = pointerMove;
+canvas.onpointerup = (e) => {
+  if (!e.isPrimary) return;
+  if (drag && !drag.moved) {
+    assist = true;
+    speakJob();
+  }
+  release();
+};
+canvas.onpointercancel = canvas.onlostpointercapture = (e) => {
+  if (e.isPrimary) release();
+};
 $("back").onclick = () => {
   if (mode === "sandbox") return landing();
   audio();

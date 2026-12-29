@@ -48,42 +48,34 @@ const assert = require("node:assert/strict");
   await p.tap("#back");
   await wait("body.landing");
   await snap("landing" + first);
-  await wait("#hand");
-  await snap("idle");
-  assert.ok(
-    await p.evaluate(() => {
-      window.dispatchEvent(new PointerEvent("pointerdown"));
-      return document.querySelector("#hand").hidden;
-    }),
-  );
+  const hintPoint = async () => {
+    await wait("#hand");
+    return p
+      .locator("#hand")
+      .evaluate(({ style }) => [parseFloat(style.left), parseFloat(style.top)]);
+  };
   await p.tap(first ? "#continue" : "#fresh");
   for (let i = first; i < end; i++) {
     if (i < 20 || i === first) {
       await wait("body.explore");
       assert.equal(await p.locator("nav button:enabled").count(), 1);
-      await p.tap("nav button:enabled");
+      await p.touchscreen.tap(...(await hintPoint()));
       await wait("body.drive");
-      await p.tap("canvas", { position: { x: 150, y: 260 } });
-      assert.equal(
-        await p.locator("#fill").evaluate((el) => el.style.width),
-        "0%",
-      );
-      await p.mouse.move(150, 260);
+      const [x, y] = await hintPoint();
+      await snap("drive" + i);
+      await p.mouse.move(x, y);
       await p.mouse.down();
-      await p.mouse.move(460, 260);
+      assert.equal(await p.locator("#hand").isVisible(), false);
+      await p.mouse.move(x + 150, y);
       await wait("body.work");
       await p.mouse.up();
     }
     await wait('body.work[data-step="' + i + '"]');
+    const [x, y] = await hintPoint();
     await snap("job" + i);
     const v = journey(i).job;
-    const [x, y, X, Y] = [
-      [480, 250, 120, 250],
-      [380, 360, 380, 100],
-      [120, 300, 490, 300],
-      [120, 220, 480, 220],
-      [410, 90, 410, 370],
-    ][v];
+    const X = x + [-220, 0, 220, 210, 0][v];
+    const Y = y + [0, -210, 0, 0, 210][v];
     await p.mouse.move(x, y);
     await p.mouse.down();
     await p.mouse.move(X, Y);
