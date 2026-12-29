@@ -1225,13 +1225,120 @@ function speakJob() {
         : voices[index] + (index === 2 ? stage.part : 0),
     );
 }
+const hintDelay = 5000;
+let gesture, hintTimer, hintFrame, hand;
+function makeHand() {
+  const view = new T.WebGLRenderer({ alpha: true, antialias: true });
+  view.setSize(320, 320, false);
+  const el = view.domElement;
+  el.id = "hand";
+  el.setAttribute("aria-hidden", "true");
+  document.body.append(el);
+  const world = new T.Scene();
+  const lens = new T.OrthographicCamera(-2.5, 2.5, 2.5, -2.5, 0.1, 20);
+  lens.position.z = 8;
+  const light = new T.DirectionalLight(0xfff6e6, 2.5);
+  light.position.set(-3, 5, 4);
+  world.add(light, new T.HemisphereLight(0xffffff, 0x9ab5ec, 1.65));
+  const glove = group(world, 0, 0, 0);
+  const white = 0xfffaf1;
+  box(glove, white, 0.42, -0.48, 0, 2.22, 1.87, 0.99, 0.48);
+  box(glove, white, -0.4, 0.83, 0, 0.63, 2.4, 0.68, 0.31);
+  for (let i = 0; i < 3; i++)
+    oval(
+      glove,
+      white,
+      0.17 + i * 0.54,
+      0.23 - i * 0.14,
+      0.06,
+      0.34,
+      0.62,
+      0.43,
+    );
+  oval(glove, white, -0.8, -0.53, 0, 0.38, 0.94, 0.42).rotation.z = 0.76;
+  box(glove, 0x197be8, 0.48, -1.54, 0, 1.95, 0.61, 1.18, 0.29);
+  const ring = mesh(
+    world,
+    new T.TorusGeometry(0.39, 0.07, 8, 32),
+    0xffb900,
+    -0.4,
+    1.77,
+    -1,
+  );
+  return {
+    el,
+    draw(press) {
+      glove.rotation.x = -0.45 * (1 - press);
+      ring.scale.setScalar(1 + press * 0.6);
+      view.render(world, lens);
+    },
+  };
+}
+
+function resetHint() {
+  clearTimeout(hintTimer);
+  cancelAnimationFrame(hintFrame);
+  if (hand) hand.el.hidden = true;
+  if (!document.hidden) hintTimer = setTimeout(showHint, hintDelay);
+}
+function showHint() {
+  if (
+    drag ||
+    freePointer != null ||
+    assist ||
+    document.querySelector("dialog[open]")
+  )
+    return;
+  let target;
+  if (mode === "landing") target = options.started ? $("continue") : $("fresh");
+  else if (mode === "explore")
+    target = document.querySelector("nav button:enabled");
+  else if (mode === "finish") return;
+  const swipe = mode === "work" || mode === "drive";
+  if (swipe && settle) return;
+  const bounds = target?.getBoundingClientRect();
+  const x = bounds ? bounds.x + bounds.width / 2 : innerWidth / 2;
+  const y = bounds ? bounds.y + bounds.height / 2 : innerHeight * 0.44;
+  const direction = swipe ? gesture : mode === "sandbox" ? "right" : "";
+  const distance = Math.min(innerWidth, innerHeight) * 0.4;
+  const dx = ({ left: -1, right: 1, sweep: 1 }[direction] || 0) * distance;
+  const dy = ({ up: -1, down: 1 }[direction] || 0) * distance;
+  hand ??= makeHand();
+  const { el } = hand;
+  el.hidden = false;
+  const flip = y + el.offsetWidth > innerHeight;
+  el.style.left = x + "px";
+  el.style.top = y + "px";
+  const start = performance.now();
+  function animate(now) {
+    const t = reduced.matches ? 0.5 : ((now - start) % 2600) / 2600;
+    const press = clamp(Math.min((t - 0.08) * 8, (0.9 - t) * 8));
+    const travel =
+      direction === "sweep"
+        ? -0.5 * Math.cos(2 * Math.PI * clamp((t - 0.18) / 0.62))
+        : T.MathUtils.smoothstep(t, 0.2, 0.58) - 0.5;
+    el.style.opacity = clamp(Math.min(t, 1 - t) * 10);
+    el.style.transform = `translate(${dx * travel}px, ${dy * travel}px) translate(-42%, -14.6%) rotate(${flip ? 180 : -12}deg) scale(${1.08 - press * 0.13})`;
+    hand.draw(press);
+    if (!reduced.matches) hintFrame = requestAnimationFrame(animate);
+  }
+  animate(start);
+}
+for (const event of [
+  "pointerdown",
+  "pointerup",
+  "pointercancel",
+  "keydown",
+  "click",
+  "resize",
+  "close",
+  "visibilitychange",
+])
+  window.addEventListener(event, resetHint, true);
+
 function label(arrow, text) {
   const icon = guide.querySelector("svg");
-  guide.style.setProperty(
-    "--dx",
-    ({ left: -22, right: 22, sweep: 22 }[arrow] || 0) + "vmin",
-  );
-  guide.style.setProperty("--dy", ({ up: -20, down: 20 }[arrow] || 0) + "vmin");
+  gesture = arrow;
   const rotation = { left: 180, up: -90, down: 90, right: 0, sweep: 0 };
   icon.style.transform = "rotate(" + rotation[arrow] + "deg)";
   icon
@@ -1305,7 +1412,6 @@ function stopEngine() {
 }
 function release() {
   stopEngine();
-  guide.classList.toggle("moving", assist);
   freePointer = null;
   drag = null;
   steer = 0;
@@ -1318,8 +1424,8 @@ function switchMode(next) {
   clearTimeout(timer);
   release();
   assist = false;
-  guide.classList.remove("moving");
   mode = next;
+  resetHint();
   slings.visible =
     groundSand.visible =
     bedSand.visible =
@@ -1858,7 +1964,6 @@ function pointerMove(e) {
   if (!drag.moved && Math.hypot(dx, dy) < 8) return;
   if (!drag.moved) {
     startEngine();
-    guide.classList.add("moving");
   }
   drag.moved = true;
   if (mode === "drive") {
@@ -1875,7 +1980,6 @@ guide.onkeydown = (e) => {
   e.preventDefault();
   audio();
   assist = true;
-  guide.classList.add("moving");
   speakJob();
 };
 // A released pointer stops the engine. Gravity continues on the physics clock.

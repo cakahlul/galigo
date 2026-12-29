@@ -601,35 +601,17 @@
     #paints button {
       background: var(--paint);
     }
-    #guide.moving:before {
-      display: none;
-    }
-    #guide:before {
-      content: "👆";
-      position: absolute;
-      left: 50%;
-      top: -70%;
-      font-size: 6vmin;
+    #hand {
+      position: fixed;
+      z-index: 20;
       pointer-events: none;
+      width: clamp(76px, 19vmin, 160px);
+      transform-origin: 42% 14.6%;
+      height: auto;
+      filter: drop-shadow(0 3px 3px #14294e88);
     }
-    @media (prefers-reduced-motion: no-preference) {
-      #guide:before {
-        animation: gesture 1.8s infinite;
-      }
-      @keyframes gesture {
-        0%,
-        15% {
-          opacity: 0;
-        }
-        30% {
-          opacity: 1;
-        }
-        85%,
-        100% {
-          transform: translate(var(--dx), var(--dy));
-          opacity: 0;
-        }
-      }
+    #hand[hidden] {
+      display: none;
     }
     @media (max-width: 540px) {
       .landing aside {

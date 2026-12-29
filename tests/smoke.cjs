@@ -48,6 +48,14 @@ const assert = require("node:assert/strict");
   await p.tap("#back");
   await wait("body.landing");
   await snap("landing" + first);
+  await wait("#hand");
+  await snap("idle");
+  assert.ok(
+    await p.evaluate(() => {
+      window.dispatchEvent(new PointerEvent("pointerdown"));
+      return document.querySelector("#hand").hidden;
+    }),
+  );
   await p.tap(first ? "#continue" : "#fresh");
   for (let i = first; i < end; i++) {
     if (i < 20 || i === first) {
