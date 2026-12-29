@@ -26,7 +26,7 @@ export function excavator(t) {
     tip = ramp(0.58, 0.74),
     reset = ramp(0.78, 1);
   const boom = -0.16 * lower + 0.46 * lift - 0.3 * reset;
-  const stick = 0.78 - 0.71 * pull + 0.71 * reset;
+  const stick = 0.78 - 0.71 * pull + 0.71 * ramp(0.45, 0.62);
   const curl = -0.45 * ramp(0.29, 0.42) + 1.56 * tip - 1.11 * reset;
   const a = boom + stick;
   return {
@@ -77,6 +77,7 @@ export function simulation(
   }
   add(new Box(new Vec3(30, 0.5, 30)), 0, -0.5, 0);
   let driver;
+  let loadInBucket = [], dumped = false;
   let rope,
     landed = false;
   const wet = [0, 0, 0, 0];
@@ -199,7 +200,33 @@ export function simulation(
       position = clamp(position + velocity * dt);
       state.position = position;
       if (vehicle === 0) {
-        const pose = excavator(position * 0.78);
+        const t = position * 0.78;
+        const pose = excavator(t);
+        // Hold the nearest soil inside the curling bucket until it tips.
+        if (!loadInBucket.length && t >= 0.29) {
+          const mouth = new Vec3(pose.x - 0.61, pose.y - 0.5, -0.44);
+          loadInBucket = bodies.slice().sort((a, b) =>
+            a.position.distanceSquared(mouth) - b.position.distanceSquared(mouth)
+          ).slice(0, 6);
+        }
+        if (!dumped) {
+          dumped = t >= 0.68;
+          loadInBucket.forEach((b, j) => {
+            b.wakeUp();
+            b.collisionFilterMask = dumped ? -1 : 0;
+            if (dumped) {
+              b.velocity.set(1.6, -1, 0);
+              return;
+            }
+            const x = -0.4 - 0.45 * (j % 2);
+            b.position.set(
+              pose.x + x * Math.cos(pose.curl) + 0.5 * Math.sin(pose.curl),
+              pose.y + x * Math.sin(pose.curl) - 0.5 * Math.cos(pose.curl),
+              -0.88 + Math.floor(j / 2) * 0.44,
+            );
+            b.velocity.setZero();
+          });
+        }
         driver.velocity.x = (pose.x - driver.position.x) / dt;
         driver.velocity.y = (pose.y - driver.position.y) / dt;
         driver.angularVelocity.z =
@@ -233,18 +260,9 @@ export function simulation(
       }
       world.step(dt);
       if (vehicle === 0) {
-        const removed = bodies.filter(
-          (b) =>
-            b.position.x < 1.55 ||
-            b.position.x > 3.53 ||
-            Math.abs(b.position.z + 0.44) > 0.97,
-        ).length;
-
-        state.progress = Math.min(position / 0.95, removed / 7);
-        state.done =
-          position > 0.95 &&
-          removed >= 7 &&
-          bodies.every((b) => b.position.y < 1.3);
+        state.progress = position;
+        state.done = dumped && position > 0.95 &&
+          loadInBucket.every((b) => b.position.y < 1.3);
       } else if (vehicle === 1) {
         state.progress = bodies.filter((b) => b.position.y < 1).length / 24;
         state.done =

@@ -66,7 +66,7 @@ const assert = require("node:assert/strict");
     }
     await wait('body.work[data-step="' + i + '"]');
     await snap("job" + i);
-    const v = i < 15 ? Math.floor(i / 3) : Math.min(4, i - 15);
+    const v = journey(i).job;
     const [x, y, X, Y] = [
       [480, 250, 120, 250],
       [380, 360, 380, 100],

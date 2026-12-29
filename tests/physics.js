@@ -18,9 +18,8 @@ assert.equal(car.x, 22);
 for (const speed of [1, 60, 180]) {
   const piles = [];
   for (let step = 0; step < finishLine; step++) {
-    const { story, job, part } = journey(step);
+    const { pile: slot, job, part } = journey(step);
     const vehicle = order[job];
-    const slot = story === 5 ? 3 : part;
     const sim = simulation(vehicle, undefined, part, piles[slot]);
     for (let j = 0; j < 60; j++) sim.step(0);
     assert.ok(!sim.done);
@@ -34,7 +33,7 @@ for (const speed of [1, 60, 180]) {
       "step " + step + " speed " + speed + " progress " + sim.progress,
     );
     for (let j = 0; j < 39; j++) sim.step(1);
-    if (vehicle === 1)
+    if (vehicle === 1 && slot !== null)
       piles[slot] = sim.bodies.map((b) => [
         4.65 + b.position.x,
         b.position.y,
@@ -53,3 +52,16 @@ assert.deepEqual(
   [0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 3, 4, 4, 4, 5],
 );
 assert.equal(journey(22).stars, 3);
+
+for (let step = 0; step < 15; step += 3) {
+  const sequence = [0, 1, 2].map((i) => journey(step + i).job);
+  assert.equal(new Set(sequence).size, 3);
+}
+
+const dig = simulation(0);
+for (let j = 0; j < 240; j++) dig.step(0.75);
+const lifted = dig.bodies.filter((b) => b.position.y > 2);
+assert.ok(lifted.length >= 6);
+assert.equal(dig.done, false);
+for (let j = 0; j < 180; j++) dig.step(1);
+assert.ok(dig.done && lifted.every((b) => b.position.y < 1.3));

@@ -989,7 +989,7 @@ oval(duck, yellow, 0, 0.16, 0, 0.49, 0.31, 0.31);
 oval(duck, yellow, 0.31, 0.5, 0, 0.28, 0.28, 0.28);
 oval(duck, black, 0.37, 0.56, 0.24, 0.055, 0.065, 0.05);
 oval(duck, red, 0.56, 0.44, 0, 0.21, 0.07, 0.19);
-const pondFloor = oval(scene, 0x24bbf5, 2.48, 0.012, -0.44, 1.42, 0.042, 1.2);
+const pondFloor = oval(scene, 0x24bbf5, 3.02, 0.21, 0, 1.42, 0.042, 1.2);
 const depot = group(scene);
 const sack = group(depot, 0, 0, 0);
 for (let j = 0; j < 3; j++) {
@@ -1024,9 +1024,20 @@ for (const s of [-1, 1])
   box(rails, 0x95512b, 2, 0.35, s * 1.58, 4.2, 0.7, 0.16);
 box(rails, 0x95512b, 4.14, 0.34, 0, 0.12, 0.68, 3.3);
 const workBase = box(scene, steel, 2.13, 0.018, -0.44, 3.58, 0.05, 2.5);
-const signColors = [sand, steel, 0xb85c21];
-function cargoMaterial() {
-  return material(stage.story === 5 ? steel : signColors[stage.part]);
+const loads = [
+  [rock, 0xba713a, 0x95512b],
+  [new T.SphereGeometry(1, 8, 6), sand, 0xffcc71],
+  [rock, steel, 0x81909b],
+  [rock, 0x633619, 0x874920],
+  [new T.IcosahedronGeometry(), 0x576077, 0x353e51],
+  [rock, steel, 0x81909b],
+];
+function paintCargo(group) {
+  const [shape, light, dark] = loads[stage.story];
+  group.children.forEach((m, j) => {
+    m.geometry = shape;
+    m.material = material(j % 3 ? light : dark);
+  });
 }
 const jobSign = document.querySelector("#chapter b");
 const jobs = [
@@ -1070,22 +1081,23 @@ function updateSite() {
   projects.visible = lesson && mode === "explore";
   house.visible = !lesson;
   duck.visible = options.step >= 3;
-  littleTower.children.forEach((p, j) => (p.visible = options.step > 12 + j));
+  littleTower.visible = options.step >= 15;
   tiles.forEach(({ pond, path, plant }, j) => {
     pond.visible = options.step > j;
     path.visible = options.step > 3 + j;
     path.scale.y = options.step > 6 + j ? 0.14 : 0.27;
-    plant.visible = options.step > 9 + j;
+    plant.visible = options.step >= 12;
     plant.children.slice(-3).forEach((obj, k) => (obj.visible = k === j));
   });
   showRating(stars, stage.stars);
   for (const [j, i] of order.entries()) {
     const b = buttons[i];
     b.disabled = j !== n;
-    b.classList.toggle("won", j < n);
+    const won = lesson ? stage.completed.includes(j) : j < n;
+    b.classList.toggle("won", won);
     b.ariaPressed = j === n;
 
-    pads[i].children[1].material = material(j < n ? 0x60ad29 : 0xf4ac44);
+    pads[i].children[1].material = material(won ? 0x60ad29 : 0xf4ac44);
     if (j === n) hint.position.set(parking[i][0], 0.15, parking[i][1]);
   }
   hint.visible = n < 5;
@@ -1253,7 +1265,7 @@ function depart(i) {
   view.scale.setScalar(1.2);
   roadView.add(view);
   routeCargo.visible = true;
-  routeCargo.children.forEach((m) => (m.material = cargoMaterial()));
+  paintCargo(routeCargo);
   label("right", "Geser dan tahan");
   speakJob();
   frame = requestAnimationFrame(loop);
@@ -1278,21 +1290,21 @@ function work() {
   workBase.visible = index === 2;
   site.visible = index === 4;
   mast.visible = index === 2;
-  pondFloor.visible = index === 0 && stage.story === 0;
+  pondFloor.visible = index === 4 && stage.story === 0;
   build.visible = index === 2 && stage.story === 5;
   beacon.visible = index === 2 && stage.story === 4;
   tower.forEach((p, j) => {
     p.visible = j <= stage.part;
     p.position.y = ground[j];
   });
-  garden.forEach(({ plant, top, carrot, tree }) => {
+  garden.forEach(({ plant, top, carrot, tree }, j) => {
     plant.visible = stage.story === 3;
-    top.visible = stage.part === 0;
-    carrot.visible = stage.part === 1;
-    tree.visible = stage.part === 2;
+    top.visible = j % 3 === 0;
+    carrot.visible = j === 1;
+    tree.visible = j === 2;
   });
   if (index === 1 || index === 3) {
-    rig.target.children.forEach((m) => (m.material = cargoMaterial()));
+    paintCargo(rig.target);
   }
   sections.forEach((p, j) => {
     p.visible = j <= stage.part;
@@ -1302,7 +1314,7 @@ function work() {
     index,
     impact,
     stage.part,
-    options.piles[stage.story === 5 ? 3 : stage.part],
+    options.piles[stage.pile],
   );
   label(
     directions[index],
@@ -1326,7 +1338,6 @@ function paintWork() {
       obj.quaternion.copy(b.quaternion);
     });
   if (index === 0) {
-    pondFloor.scale.x = 0.21 + 1.21 * clamp(sim.progress);
     const pose = excavator(0.78 * u);
     tool.rotation.z = pose.boom;
     arm.rotation.z = pose.stick;
@@ -1336,6 +1347,7 @@ function paintWork() {
     root.position.x = -2 + u * 2.55;
     rig.wheels.forEach((w) => (w.rotation.z = -u * 7.5));
   } else if (index === 4) {
+    pondFloor.scale.x = 2.15 * sim.progress;
     garden.forEach(({ plant }, j) =>
       plant.scale.setScalar(0.08 + (0.92 * sim.wet[j]) / 5),
     );
@@ -1348,7 +1360,8 @@ function paintWork() {
   } else {
     const part = stage.part;
     const y = sim.bodies[0].position.y - heights[part] / 2;
-    (stage.story === 4 ? tower : sections)[part].position.y = y;
+    if (stage.story === 4) beacon.position.y = y - ground[part];
+    else sections[part].position.y = y;
     tool.position.y = 4.07;
     arm.scale.y = (6 - y - heights[part]) / 2.18;
   }
@@ -1376,8 +1389,8 @@ function paintDrive() {
   fill.style.width = (100 * car.x) / 22 + "%";
 }
 function complete() {
-  if (index === 1) {
-    options.piles[stage.story === 5 ? 3 : stage.part] = sim.bodies.map((b) => [
+  if (index === 1 && stage.pile !== null) {
+    options.piles[stage.pile] = sim.bodies.map((b) => [
       4.65 + b.position.x,
       b.position.y,
       T.MathUtils.clamp(b.position.z, -1.28, 1.28),
@@ -1603,8 +1616,7 @@ function landing() {
   paintLanding();
 }
 function promptStory() {
-  if (stage.story < 5) say(29 + options.step);
-  else if (stage.job < 5) say(46 + stage.job);
+  if (stage.job < 5) say(46 + stage.job);
 }
 $("continue").onclick = () => {
   audio();

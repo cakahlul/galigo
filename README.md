@@ -17,15 +17,15 @@ GaliGo! is a 3D construction game for little hands. Your child drives the machin
 
 ![The six stories in order, from Kolam Bebek to Rumah Kita](docs/route.png)
 
-Each story has **three stars**. Fill all three to unlock the next machine. After five stories, the whole crew comes together for **Rumah Kita**.
+Each story has **three stars**. Fill all three to unlock the next story. After five stories, the whole crew comes together for **Rumah Kita**.
 
 | Story | What you build | How to move |
 | --- | --- | --- |
-| **01 · Kolam Bebek** | Dig the pond edge, center and channel for the duck. | Drag the excavator bucket left. |
-| **02 · Jalan Baru** | Deliver sand, gravel and stone for the path. | Drag up to tip the truck bed. |
-| **03 · Jalan Rata** | Spread the loads you delivered along the path. | Push the bulldozer right. |
-| **04 · Kebun Gogo** | Grow flowers, carrots and apple trees. | Sweep the water jet from side to side. |
-| **05 · Menara Lampu** | Stack the base, tower and light by the pond. | Drag down to lower the crane cable. |
+| **01 · Kolam Bebek** | Dig, level the pond bed, then fill it with water. | Drag left, push right, then sweep. |
+| **02 · Jalan Baru** | Dig the route, tip sand and spread it. | Drag left, up, then right. |
+| **03 · Jalan Rata** | Tip gravel, grade it and wet the road. | Drag up, push right, then sweep. |
+| **04 · Kebun Gogo** | Dig a garden, deliver compost and water the plants. | Drag left, drag up, then sweep. |
+| **05 · Menara Lampu** | Deliver stone, level the base and lower the tower. | Drag up, right, then down. |
 | **06 · Rumah Kita** | Prepare the site, grade the fill, then lower the foundation, walls and roof. | Switch machines as the build progresses. |
 
 ## Play together
