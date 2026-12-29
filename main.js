@@ -1,3 +1,4 @@
+import { sandPile, dress, sample, loadFor } from "./cargo.js";
 import { jobCount, mission, stories, finishLine, journey } from "./journey.js";
 import {
   excavator,
@@ -274,8 +275,8 @@ for (let i = 0; i < 5; i++) {
         box(scoop, steel, -1.17, -0.85, j * 0.26, 0.34, 0.16, 0.16);
       rigs[i].scoop = scoop;
     } else {
-      cyl(arm, black, 0, -1, 0, 0.04, 2);
-      box(arm, yellow, 0, -2, 0, 0.44, 0.4, 0.44);
+      rigs[i].line = cyl(arm, black, 0, -1, 0, 0.04, 2);
+      rigs[i].hook = box(arm, yellow, 0, -2, 0, 0.44, 0.4, 0.44);
     }
     for (const [p, x, y] of [
       [arm, 0, 0],
@@ -290,6 +291,11 @@ for (let i = 0; i < 5; i++) {
     box(tool, yellow, 1.18, 0.63, 0, 2.63, 1.31, 2.23, 0.09);
     for (let k = 0; k < 5; k++)
       box(tool, 0xffca25, 0.14 + k * 0.5, 0.65, 1.14, 0.14, 1.23, 0.08);
+    const tailgate = group(tool, -0.15, 1.81);
+    box(tailgate, yellow, 0, -0.3, 0, 0.09, 0.6, 2.22);
+    rigs[i].gate = tailgate;
+    for (const side of [-1, 1])
+      box(tool, yellow, 1.18, 1.39, side * 1.08, 2.63, 0.22, 0.09);
     box(tool, yellow, 2.56, 1.65, 0, 0.16, 0.84, 2.2, 0.05);
   } else if (i === 3) {
     box(tool, steel, 2.26, 0.75, 0, 0.27, 1.44, 3.18, 0.09);
@@ -299,7 +305,8 @@ for (let i = 0; i < 5; i++) {
   } else {
     cyl(base, white, -0.76, 2.46, 0, 1, 2.42).rotation.z = Math.PI / 2;
     cyl(base, color, -0.76, 2.46, 0, 1.02, 0.46).rotation.z = Math.PI / 2;
-    bar(tool, steel, 1.72, 2, 2.46, 2.46, 0, 0.22);
+    bar(tool, steel, 1.72, 2, 2.24, 2.46, 0, 0.22);
+    bar(tool, black, 2.24, 2.46, 2.46, 2.46, 0, 0.19);
   }
   const btn = document.createElement("button");
   btn.ariaLabel = names[i];
@@ -941,10 +948,19 @@ for (let j = 0; j < 24; j++)
     routeCargo,
     rock,
     steel,
-    -1.87 + (j % 6) * 0.45,
+    -1.91 + (j % 6) * 0.44,
     3.34,
     Math.floor(j / 6) * 0.46 - 0.69,
   ).scale.setScalar(0.235);
+const groundSand = put(scene, sandPile(12, 5), 0, 0, 0);
+const bedSand = put(rigs[1].tool, sandPile(2.61, 2.15), 1.18, 1.31, 0);
+const loadedSand = routeCargo.children.map((m) => ({
+  x: m.position.x + 0.82,
+  z: m.position.z,
+}));
+bedSand.updateSurface(loadedSand);
+routeCargo.visible = false;
+dress(gravelBed, "gravel");
 const site = group(scene);
 const strips = [];
 for (let j = 0; j < 4; j++)
@@ -1109,23 +1125,84 @@ for (const s of [-1, 1])
   box(rails, 0x95512b, 2, 0.35, s * 1.58, 4.2, 0.7, 0.16);
 box(rails, 0x95512b, 4.14, 0.34, 0, 0.12, 0.68, 3.3);
 const workBase = box(scene, steel, 2.13, 0.018, -0.44, 3.58, 0.05, 2.5);
-const loads = [
-  [rock, 0xba713a, 0x95512b],
-  [new T.SphereGeometry(1, 8, 6), sand, 0xffcc71],
-  [rock, steel, 0x81909b],
-  [rock, 0x633619, 0x874920],
-  [new T.IcosahedronGeometry(), 0x576077, 0x353e51],
-  [rock, steel, 0x81909b],
-  [rock, steel, 0x81909b],
-  [rock, 0x576077, 0x353e51],
-  [new T.CapsuleGeometry(0.55, 0.95, 4, 8), 0xfff2cf, 0xffe5ae],
-];
-function paintCargo(group) {
-  const [shape, light, dark] = loads[stage.story];
-  group.children.forEach((m, j) => {
-    m.geometry = shape;
-    m.material = material(j % 3 ? light : dark);
-  });
+const crate = group(scene);
+box(crate, 0x8d512c, 0, -0.24, 0, 2.16, 0.14, 1.68);
+for (const s of [-1, 1]) {
+  box(crate, 0xbc7c39, 0, 0, s * 0.8, 2.16, 0.55, 0.09);
+  box(crate, 0xbc7c39, s * 1.03, 0, 0, 0.1, 0.55, 1.6);
+  box(crate, steel, s * 0.83, 0, 0.86, 0.09, 0.58, 0.04);
+}
+const bones = group(crate);
+for (let i = 0; i < 3; i++) {
+  const bone = mesh(bones, rock, white, 0, 0.08, (i - 1) * 0.47);
+  bone.rotation.z = Math.PI / 2;
+  bone.scale.set(0.47, 0.78, 0.47);
+}
+dress(bones, "fossil");
+const packed = crate.clone();
+packed.visible = false;
+put(rigs[1].root, packed, -1.34, 3.41, 0);
+const gantry = group(scene);
+for (const x of [-4.42, 2.7]) cyl(gantry, steel, x, 3, -1.76, 0.14, 6);
+box(gantry, yellow, -0.86, 6, -1.76, 7.4, 0.33, 0.42);
+const trolley = group(gantry);
+box(trolley, black, 0, 5.81, -0.84, 0.48, 0.34, 2.04);
+const cable = cyl(trolley, steel, 0, 0, 0, 0.04, 1);
+const straps = group(gantry);
+for (const s of [-1, 1]) bar(straps, black, 0, 0.91, s * 0.88, 0.2, 0, 0.045);
+const exposed = bones.clone();
+exposed.position.set(2.1, 0.15, -0.44);
+scene.add(exposed);
+const liftRam = cyl(rigs[1].root, steel, 0, 0, 1.08, 0.085, 1);
+liftRam.visible = false;
+const slings = group(scene, 2.13, 0, -0.44);
+for (const s of [-1, 1]) bar(slings, black, 0, 0.78, s * 1.28, 0, 0, 0.055);
+const bladeTrail = box(scene, sand, 0, 0.038, 0, 1, 0.08, 2.95);
+const lessonButton = $("lesson");
+const facts = {
+  water: ["Air", "Air membasahi jalan agar debu tidak beterbangan.", 61],
+  garden: ["Air", "Akar tanaman menyerap air.", 62],
+  pond: ["Air", "Air mengalir ke tempat yang lebih rendah.", 63],
+  foundation: ["Beton", "Fondasi menopang rumah.", 70],
+  wall: ["Dinding", "Dinding membatasi ruangan.", 71],
+  roof: ["Atap", "Atap melindungi rumah dari hujan.", 72],
+  bridge: ["Jembatan", "Jembatan menghubungkan dua sisi sungai.", 73],
+  tower: ["Menara", "Menara menyangga lampu di tempat tinggi.", 74],
+};
+function showLesson(kind) {
+  const data = facts[kind];
+  const { name, fact, clip, surface } = data
+    ? { name: data[0], fact: data[1], clip: data[2] }
+    : sample(kind);
+  lessonButton.querySelector("b").textContent = name;
+  lessonButton.querySelector("small").textContent = fact;
+  lessonButton.style.setProperty(
+    "--swatch",
+    surface
+      ? "url(" + surface.map.image.toDataURL() + ")"
+      : index === 2
+        ? "linear-gradient(#cbd3dc,#718398)"
+        : "linear-gradient(#7ae4ff,#0c86c4)",
+  );
+  say(clip);
+  lessonButton.onclick = () => {
+    audio();
+    say(clip);
+    lessonButton.animate(
+      [{ scale: 1 }, { scale: 1.04 }, { scale: 1 }],
+      reduced.matches ? 0 : 300,
+    );
+  };
+}
+const actionLabel = guide.querySelector("label");
+function action(text) {
+  const cue =
+    mode === "work"
+      ? (sim.crate ? "Derek" : names[index]) + " · " + text
+      : text;
+  if (actionLabel.textContent === cue) return;
+  actionLabel.textContent = cue;
+  guide.ariaLabel = cue + ". Ketuk untuk dibantu.";
 }
 const jobSign = document.querySelector("#chapter b");
 const jobs = [
@@ -1139,6 +1216,8 @@ const directions = ["left", "up", "down", "right", "sweep"];
 const voices = [20, 21, 24, 22, 23];
 function speakJob() {
   if (mode === "drive") say(19);
+  else if (mode === "work" && sim.crate) say(69);
+  else if (mode === "work" && assist) say([64, 65, 67, 66, 68][index]);
   else if (mode === "work")
     say(
       stage.story !== 5
@@ -1161,8 +1240,7 @@ function label(arrow, text) {
       "href",
       arrow === "sweep" ? "/controls.svg#sweep" : "/controls.svg#arrow",
     );
-  guide.querySelector("label").textContent = text;
-  guide.ariaLabel = text + ". Ketuk untuk dibantu.";
+  action(text);
   fill.style.width = "0%";
 }
 function updateSite() {
@@ -1242,7 +1320,14 @@ function switchMode(next) {
   assist = false;
   guide.classList.remove("moving");
   mode = next;
-  receiver.visible =
+  slings.visible =
+    groundSand.visible =
+    bedSand.visible =
+    gantry.visible =
+    crate.visible =
+    exposed.visible =
+    bladeTrail.visible =
+    receiver.visible =
     passenger.visible =
     crossing.visible =
     fossil.visible =
@@ -1366,12 +1451,20 @@ function depart(i) {
   rig.root.visible = true;
   rig.target.position.x = 0;
   rig.tool.rotation.z = 0;
-  if (i === 2) rig.tool.position.y = 1.81;
+  if (i === 2) {
+    rig.tool.position.y = 1.81;
+    rig.line.position.y = -1;
+    rig.line.scale.y = 2;
+    rig.hook.position.y = -2;
+  }
   if (rig.arm) {
     rig.arm.rotation.z = 0;
     rig.arm.scale.y = 1;
   }
-  if (rig.scoop) rig.scoop.rotation.z = 0;
+  if (rig.scoop) {
+    rig.arm.rotation.z = 0.78;
+    rig.scoop.rotation.z = -0.78;
+  }
   roadView.clear();
   const destination = stage.story === 5 ? house : plots[stage.story].plot;
   const view = destination.clone();
@@ -1380,8 +1473,13 @@ function depart(i) {
   view.scale.setScalar(1.2);
   roadView.add(view);
   chooseFriend();
-  routeCargo.visible = true;
-  paintCargo(routeCargo);
+  packed.visible = stage.story === 8;
+  bedSand.visible = i === 1 && stage.story === 1;
+  if (bedSand.visible) bedSand.updateSurface(loadedSand);
+  routeCargo.visible = i === 1 && !packed.visible && !bedSand.visible;
+  if (i === 1) rig.gate.rotation.z = 0;
+  liftRam.visible = false;
+  if (routeCargo.visible) dress(routeCargo, loadFor(stage.story, i));
   label("right", "Geser dan tahan");
   speakJob();
   frame = requestAnimationFrame(loop);
@@ -1396,12 +1494,39 @@ function work() {
   rig.root.visible = rig.target.visible = true;
   rig.root.position.set(homes[index], 0, 0);
   rig.root.rotation.y = 0;
-  routeCargo.visible = false;
+  routeCargo.visible = packed.visible = false;
+  const kind = loadFor(stage.story, index);
+  groundSand.visible = kind === "sand" && index !== 4;
+  bedSand.visible = index === 1 && groundSand.visible;
+  const isCrate = index === 1 && stage.story === 8;
+  crate.visible = gantry.visible = isCrate;
+  liftRam.visible = index === 1 && !isCrate;
+  if (isCrate) rig.target.visible = false;
+  if (index === 3 && stage.story !== 6) {
+    bladeTrail.visible = true;
+    bladeTrail.scale.x = 0.001;
+    bladeTrail.material = sample(kind).surface;
+  }
+  showLesson(
+    index === 4
+      ? stage.story === 3
+        ? "garden"
+        : [0, 6].includes(stage.story)
+          ? "pond"
+          : "water"
+      : index === 2 && stage.story !== 8
+        ? stage.story === 4
+          ? "tower"
+          : stage.story === 7
+            ? "bridge"
+            : ["foundation", "wall", "roof"][stage.part]
+        : kind,
+  );
   chooseFriend();
   passenger.scale.setScalar(0.85);
-  passenger.position.set(-3.6, 0, 1.8);
+  passenger.position.set(index === 1 ? 4.5 : -4.1, 0, -3.5);
   passenger.rotation.z = 0;
-  receiver.visible = index === 0 && [1, 3, 5, 8].includes(stage.story);
+  receiver.visible = index === 0 && stage.story === 1;
   crossing.visible = index === 2 && stage.story === 7;
   fossil.visible = index === 2 && stage.story === 8;
   gem.visible = stage.story === 0;
@@ -1410,7 +1535,7 @@ function work() {
   sidePond.visible = smallDuck.visible = stage.story === 0 || stage.story === 4;
   viewTrees.visible = stage.story === 3;
   sack.visible = stage.story === 1 || stage.story === 2 || stage.story === 5;
-  forms.visible = index === 1;
+  forms.visible = index === 1 && !isCrate;
   rails.visible = index === 3;
   workBase.visible = index === 2 && !crossing.visible;
   site.visible = index === 4;
@@ -1428,8 +1553,10 @@ function work() {
     carrot.visible = j === 1;
     tree.visible = j === 2;
   });
-  if (index === 0 || index === 1 || index === 3) {
-    paintCargo(rig.target);
+  if (index === 0 || (index === 1 && !isCrate) || index === 3) {
+    dress(rig.target, kind);
+    if (index === 3)
+      rig.target.children.forEach((m) => m.scale.setScalar(0.239));
   }
   sections.forEach((p, j) => {
     p.visible = j <= stage.part;
@@ -1441,6 +1568,7 @@ function work() {
     stage.part,
     options.piles[stage.pile],
     receiver.visible,
+    kind,
   );
   label(
     directions[index],
@@ -1450,7 +1578,7 @@ function work() {
         ? ["Fondasi", "Dinding", "Atap"][stage.part]
         : jobs[index],
   );
-  speakJob();
+
   frame = requestAnimationFrame(loop);
 }
 function paintWork() {
@@ -1460,26 +1588,70 @@ function paintWork() {
     sim.bodies.forEach((b, j) => {
       const obj = target.children[j];
       obj.visible = b.position.y > 0;
+      if (index === 3 && bladeTrail.visible) {
+        // Leave a graded layer behind the cutting edge as the loose pile shrinks.
+        obj.scale.setScalar(
+          0.239 * Math.cbrt(1 - (0.85 * bladeTrail.scale.x) / 2.55),
+        );
+      }
       obj.position.copy(b.position);
       obj.quaternion.copy(b.quaternion);
     });
+  if (groundSand.visible) {
+    const bed = [],
+      floor = [];
+    const angle = u * 1.04,
+      c = Math.cos(angle),
+      s = Math.sin(angle);
+    for (const [j, b] of sim.bodies.entries()) {
+      const { x, y, z } = b.position;
+      if (y < 0.67) floor.push(b.position);
+      else if (
+        bedSand.visible &&
+        (x + 0.55) * c + (y - 1.79) * s > -0.18 &&
+        y > 2.83
+      )
+        bed.push({ x: (x + 0.55) * c + (y - 1.79) * s - 1.18, z });
+      else continue;
+      target.children[j].visible = false;
+    }
+    groundSand.updateSurface(floor);
+    if (bedSand.visible) bedSand.updateSurface(bed);
+  }
   if (index === 0) {
     surprise.visible = !receiver.visible && u > 0.59;
     surprise.scale.setScalar(clamp((u - 0.59) * 6));
     if (stage.story === 8) {
-      for (const [j, b] of sim.bodies.entries()) {
-        const m = target.children[j];
-        const bone = sim.cargo.includes(b);
-        m.geometry = bone ? loads[8][0] : rock;
-        m.material = material(bone ? ivory : sand);
-      }
+      surprise.visible = false;
+      exposed.visible = u > 0.52;
     }
+    action(u < 0.4 ? "Keruk" : u < 0.78 ? "Angkat" : "Tuang");
     const pose = excavator(0.78 * u);
     tool.rotation.z = pose.boom;
     arm.rotation.z = pose.stick;
     scoop.rotation.z = pose.curl - pose.boom - pose.stick;
-  } else if (index === 1) tool.rotation.z = u * 1.04;
-  else if (index === 3) {
+  } else if (sim.crate) {
+    crate.position.copy(sim.crate);
+    straps.position.copy(sim.crate);
+    trolley.position.x = sim.crate.x;
+    cable.scale.y = 5.8 - sim.crate.y - 0.91;
+    cable.position.y = 5.8 - cable.scale.y / 2;
+    action(
+      u < 0.25 ? "Angkat peti" : u < 0.65 ? "Pindahkan peti" : "Turunkan peti",
+    );
+  } else if (index === 1) {
+    const tilt = (tool.rotation.z = u * 1.04);
+    rig.gate.rotation.z = -tilt - clamp(u / 0.15) * 0.41;
+    const dx = 1.75 * Math.cos(tilt) - 0.56,
+      dy = 1.75 * Math.sin(tilt) + 0.45;
+    liftRam.position.set(-1.44 + dx / 2, 1.34 + dy / 2, 1.08);
+    liftRam.rotation.z = Math.atan2(dy, dx) - Math.PI / 2;
+    liftRam.scale.y = Math.hypot(dx, dy);
+    if (sim.returning && !actionLabel.textContent.endsWith("Turunkan bak"))
+      label("down", "Turunkan bak");
+  } else if (index === 3) {
+    bladeTrail.scale.x = Math.max(bladeTrail.scale.x, u * 2.55);
+    bladeTrail.position.x = 0.26 + bladeTrail.scale.x / 2;
     root.position.x = -2 + u * 2.55;
     rig.wheels.forEach((w) => (w.rotation.z = -u * 7.5));
   } else if (index === 4) {
@@ -1487,11 +1659,12 @@ function paintWork() {
     garden.forEach(({ plant }, j) =>
       plant.scale.setScalar(0.08 + (0.92 * sim.wet[j]) / 5),
     );
+    const groundSample = sample(
+      pondFloor.visible ? "soil" : loadFor(stage.story, index),
+    );
     strips.forEach(
       (p, j) =>
-        (p.material = material(
-          sim.wet[j] >= 5 ? 0x226186 : sim.wet[j] ? steel : 0xccaf88,
-        )),
+        (p.material = sim.wet[j] ? groundSample.wet : groundSample.surface),
     );
   } else {
     const part = stage.part;
@@ -1502,10 +1675,16 @@ function paintWork() {
     } else if (fossil.visible) skull.position.y = y - ground[part];
     else sections[part].position.y = y;
     tool.position.y = 4.07;
-    const hook = crossing.visible
-      ? bridge.position.y + 0.78
+    const loadTop = crossing.visible
+      ? bridge.position.y + 0.91
       : y + heights[part];
-    arm.scale.y = (6 - hook) / 2.18;
+    slings.visible = build.visible && !settle;
+    slings.position.y = loadTop - (part === 2 ? 0.58 : 0);
+    const hook = build.visible ? slings.position.y + 0.78 : loadTop;
+    const length = 6 - hook - 0.2 - Math.min(settle, 0.6);
+    rig.line.position.y = -length / 2;
+    rig.line.scale.y = length;
+    rig.hook.position.y = -length;
     if (fossil.visible && settle > 0.32) {
       fossil.visible = false;
       passenger.position.set(2.13, 0.1, -0.44);
@@ -1517,10 +1696,11 @@ function paintWork() {
     passenger.rotation.z = (settle ? 0.26 : 0.08) * Math.sin(last * 0.009);
     passenger.position.y = settle ? Math.abs(Math.sin(settle * 9)) * 0.58 : 0;
   }
-  if (crossing.visible) passenger.position.set(0.28 + settle * 3, 0.33, 0.06);
-  if (stage.story === 6 && index === 3)
+  if (crossing.visible && settle > 0)
+    passenger.position.set(0.28 + settle * 3, 0.33, 0.06);
+  if (stage.story === 6 && index === 3 && settle > 0)
     passenger.position.set(
-      -3.8 + u * 4.2,
+      -3.8 + settle * 4.2,
       0.1 + Math.abs(Math.sin(u * 12)) * 0.28,
       1.97,
     );
@@ -1530,9 +1710,13 @@ function paintWork() {
   } else passenger.rotation.y = 0;
   const distance =
     Math.max(1, (receiver.visible ? 1.6 : 1.24) / camera.aspect) *
-    (index === 2 ? 1.42 : 1);
+    (index === 2 || sim.crate ? 1.42 : 1);
   camera.position.set(3.6, 5.8, 13).multiplyScalar(distance);
-  camera.lookAt(receiver.visible ? 0.8 : 0, index === 2 ? 2.62 : 1.68, 0);
+  camera.lookAt(
+    receiver.visible ? 0.8 : 0,
+    index === 2 || sim.crate ? 2.62 : 1.68,
+    0,
+  );
   fill.style.width = 100 * clamp(sim.progress) + "%";
 }
 function paintDrive() {
@@ -1546,11 +1730,11 @@ function paintDrive() {
   sun.position.x = x + 6;
   sun.target.position.x = x;
   rig.root.position.set(x, 0.045, car.z);
-  passenger.scale.setScalar(0.47);
+  passenger.scale.setScalar(0.27);
   passenger.position.set(
     x + (index === 1 || index === 4 ? 1.19 : -0.25),
-    3.48 + 0.05 * Math.sin(x * 3),
-    car.z + 0.3,
+    2.25,
+    car.z + (index === 1 || index === 4 ? 1.08 : 1.06),
   );
   passenger.rotation.z = reduced.matches ? 0 : 0.13 * Math.sin(x * 2);
   if (!reduced.matches)
@@ -1701,8 +1885,8 @@ for (const el of [canvas, guide]) {
   el.onpointerup = (e) => {
     if (!e.isPrimary) return;
     if (drag && !drag.moved) {
-      speakJob();
       assist = el === guide;
+      speakJob();
     }
     release();
   };
@@ -1946,6 +2130,7 @@ const plots = stories.map((_, i) => {
     for (let j = -2; j <= 2; j++)
       box(result, white, j * 0.75, 0.16, 0, 0.46, 0.03, 0.08);
     const model = rigs[i === 1 ? 1 : 3].root.clone();
+
     model.visible = true;
     put(friend, model, 0, 0.15, 0).scale.setScalar(0.54);
     model.rotation.y = -0.36;
@@ -1977,6 +2162,7 @@ const plots = stories.map((_, i) => {
         0.22,
         0.61,
       ).scale.setScalar(0.42);
+  if (i === 6 || i === 8) dress(waiting, loadFor(i, 0));
   return { plot, result, friend, waiting };
 });
 const lamps = group(town);
@@ -2158,6 +2344,8 @@ function landing() {
   });
   paintLanding();
 }
+bedSand.visible = false;
+liftRam.visible = false;
 const receiver = rigs[1].root.clone();
 receiver.children[rigs[1].root.children.indexOf(routeCargo)].visible = false;
 receiver.position.set(4.75, 0, -0.44);

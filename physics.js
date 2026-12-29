@@ -53,17 +53,21 @@ export function simulation(
   section = 0,
   gravel = [],
   transfer = false,
+  kind = "gravel",
 ) {
   const world = new World({ gravity: new Vec3(0, -9.81, 0), allowSleep: true });
   world.defaultContactMaterial.friction = 0.48;
   world.defaultContactMaterial.restitution = 0.09;
   const bodies = [];
+  const crate = vehicle === 1 && kind === "fossil";
+  const fine = kind === "compost" || kind === "sand";
+  if (fine) world.defaultContactMaterial.restitution = 0;
   function add(shape, x, y, z, mass = 0) {
     const b = new Body({
       mass,
       shape,
       position: new Vec3(x, y, z),
-      linearDamping: 0.18,
+      linearDamping: fine ? 0.44 : 0.18,
       angularDamping: 0.4,
     });
     world.addBody(b);
@@ -77,7 +81,7 @@ export function simulation(
     return b;
   }
   add(new Box(new Vec3(30, 0.5, 30)), 0, -0.5, 0);
-  let driver;
+  let driver, gate;
   let loadInBucket = [],
     dumped = false;
   let rope,
@@ -156,6 +160,9 @@ export function simulation(
       b.angularDamping = 0.9;
     }
     add(new Box(new Vec3(0.06, 0.34, 1.65)), 4.14, 0.34, 0);
+  } else if (crate) {
+    // A hoist lifts the protected fossil clear of the level truck bed.
+    driver = add(new Box(new Vec3(1.08, 0.31, 0.84)), 0.11, 3.41, 0);
   } else {
     add(new Box(new Vec3(0.08, 0.48, 1.6)), -4.08, 0.48, 0);
     driver = add(new Box(new Vec3(1.315, 0.08, 1.115)), -0.55, 1.79, 0);
@@ -164,11 +171,13 @@ export function simulation(
       new Box(new Vec3(0.08, 0.42, 1.1)),
       new Vec3(2.56, 1.65, 0),
     );
+    gate = new Box(new Vec3(0.04, 0.32, 1.1));
+    driver.addShape(gate, new Vec3(-0.2, 1.59, 0));
     driver.updateBoundingRadius();
     for (let j = 0; j < 24; j++) {
       const b = add(
         new Sphere(0.219),
-        -0.42 + (j % 6) * 0.45,
+        -0.46 + (j % 6) * 0.44,
         3.34,
         Math.floor(j / 6) * 0.46 - 0.69,
         0.6,
@@ -183,19 +192,27 @@ export function simulation(
   let tick = 0,
     position = 0,
     velocity = 0,
-    touched = false;
+    touched = false,
+    returning = false;
   const state = {
     bodies,
     get cargo() {
       return loadInBucket;
     },
     wet,
+    get returning() {
+      return returning;
+    },
+    get crate() {
+      return crate ? driver.position : null;
+    },
     position,
     progress: 0,
     done: false,
     step(input, spraying = false) {
       tick++;
       touched ||= input > 0.05 || spraying;
+      if (returning) input = 0;
       const maxSpeed = [0.34, 0.62, 0.48, 0.46, 0.87][vehicle];
       const requested = Math.max(
         -maxSpeed,
@@ -243,7 +260,20 @@ export function simulation(
           (pose.curl -
             2 * Math.atan2(driver.quaternion.z, driver.quaternion.w)) /
           dt;
+      } else if (crate) {
+        const lift = clamp(position * 4);
+        const travel = clamp((position - 0.25) * 2.5);
+        const lower = clamp((position - 0.65) / 0.35);
+        driver.velocity.set(
+          (0.11 - 3.1 * travel - driver.position.x) / dt,
+          (3.41 + 0.84 * lift - 3.94 * lower - driver.position.y) / dt,
+          0,
+        );
       } else if (vehicle === 1) {
+        if (gate && position > 0.14) {
+          driver.removeShape(gate);
+          gate = null;
+        }
         driver.angularVelocity.z =
           (position * 1.04 -
             2 * Math.atan2(driver.quaternion.z, driver.quaternion.w)) /
@@ -263,7 +293,7 @@ export function simulation(
         }
       } else if (!landed) {
         rope.distance = 6 - top - half - 1.95 + position * 1.95;
-        if (position > 0.95) {
+        if (position > 0.99 && bodies[0].position.y <= top + half + 0.025) {
           world.removeConstraint(rope);
           landed = true;
         }
@@ -290,10 +320,17 @@ export function simulation(
               ? b.position.y === 2 && b.position.x > 3.91
               : b.position.y < 1.3,
           );
+      } else if (crate) {
+        state.progress = position;
+        state.done = driver.position.y < 0.33;
       } else if (vehicle === 1) {
-        state.progress = bodies.filter((b) => b.position.y < 1).length / 24;
+        const emptied =
+          bodies.filter((b) => b.position.y < 1).length / bodies.length;
+        returning ||= touched && emptied === 1;
+        state.progress = returning ? 1 - 0.2 * position : emptied * 0.8;
         state.done =
-          state.progress === 1 &&
+          returning &&
+          position < 0.005 &&
           bodies.every((b) => Math.abs(b.velocity.y) < 0.4);
       } else if (vehicle === 3) {
         state.progress = Math.min(

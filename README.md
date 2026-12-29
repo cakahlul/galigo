@@ -29,7 +29,7 @@ Each story has **three stars**. Tap any project in the miniature town to play it
 | **06 · Rumah Kita** | Prepare the site, grade the fill, then lower the foundation, walls and roof. | Switch machines as the build progresses. |
 | **07 · Tolong Kelinci** | Dig out rocks, clear a path and fill the rabbit’s pool. | Drag left, push right, then sweep. |
 | **08 · Jembatan Gajah** | Deliver stone, grade the bank and lower the elephant’s bridge. | Drag up, right, then down. |
-| **09 · Taman Dino** | Uncover bones, deliver them and attach the skull. | Drag left, up, then down. |
+| **09 · Taman Dino** | Uncover fossils, hoist their crate off the truck and attach the skull. | Drag left, up, then down. |
 
 ## Play together
 
@@ -47,6 +47,12 @@ Use the palette to change the truck, walls, roof and flowers. Tap the weather bu
 **Coming back?** Choose **Lanjutkan**. The browser saves progress after each job. The house button leaves a job, the grid opens the menu, and the round arrow asks before resetting. Tap an animal project in town to resume it. Clearing browser storage removes saved progress.
 
 **Finished the house?** Watch all five machines dance. Choose **Kota Gogo** to return to town with your stars, **Lihat rumah** to admire the build, or **Main lagi** to reset progress.
+
+## Learn about materials
+
+Tap the picture in the top left during a job to hear Gogo explain the material in Indonesian. Compare sand with gravel, find leaf fragments in compost and watch the soil darken as it gets wet. Tap the arrow to hear how the machine works and get help moving it.
+
+The truck opens its tailgate to tip loose loads and lowers its bed before leaving. Fossils travel in a crate. A hoist lifts the crate from the stationary truck and sets it down gently.
 
 ## Listen for Gogo
 
@@ -68,7 +74,7 @@ For Vercel, import this repository with the **Vite** preset. Build with `npm run
 <details>
 <summary><strong>How the machines work</strong></summary>
 
-Three.js renders the town and work sites with textured terrain, reflective water, moving shadows and nighttime streetlights. Cannon-es runs a fixed 60 Hz simulation for material collisions, water particles and suspended loads. Finger movement controls the drive and guided machine joints. On shared jobs, the excavator guides its load into the truck bed. The game saves the dumped pile for the bulldozer. Grading and compaction are simplified for play.
+Three.js renders the town and work sites with textured terrain, reflective water, moving shadows and nighttime streetlights. Cannon-es runs a fixed 60 Hz simulation for material collisions, water particles and suspended loads. Finger movement controls the drive and guided machine joints. In Jalan Baru, the excavator guides sand into the truck bed. The game saves the dumped pile for the bulldozer. Grading and compaction are simplified for play.
 
 </details>
 
@@ -91,4 +97,4 @@ For a shorter run, use `STEP=19 END=22 node tests/smoke.cjs` to test house assem
 
 ## Voice credits
 
-The original Indonesian prompts were synthesized offline with [Piper news_tts](https://huggingface.co/rhasspy/piper-voices/blob/main/id/id_ID/news_tts/medium/MODEL_CARD), trained on the [Indonesian speech corpus](https://github.com/s-sakti/data_indsp_news_tts). The dataset uses [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). The clips in `public/voice` are supplied under those same terms for noncommercial use. Pitch, timing and volume were adjusted.
+The Indonesian prompts and material lessons were synthesized offline with [Piper news_tts](https://huggingface.co/rhasspy/piper-voices/blob/main/id/id_ID/news_tts/medium/MODEL_CARD), trained on the [Indonesian speech corpus](https://github.com/s-sakti/data_indsp_news_tts). The dataset uses [CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/). The clips in `public/voice` are supplied under those same terms for noncommercial use. Pitch, timing and volume were adjusted.

@@ -31,6 +31,12 @@ const assert = require("node:assert/strict");
       for (let j = 0; j < 3; j++) {
         await p.tap("body.explore nav button:enabled");
         await p.tap("body.drive #guide");
+        await p.waitForSelector("body.work #lesson");
+        if (project === 9) {
+          const name = await p.locator("#lesson b").textContent();
+          assert.equal(name, j === 0 ? "Tanah" : "Fosil");
+          await p.tap("#lesson");
+        }
         await p.tap("body.work #guide");
       }
       await p.waitForSelector("body.landing");

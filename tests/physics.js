@@ -1,3 +1,4 @@
+import { loadFor } from "../cargo.js";
 import assert from "node:assert/strict";
 import {
   simulation,
@@ -28,10 +29,19 @@ for (const speed of [1, 60, 180]) {
       ? journey(step)
       : mission(6 + Math.floor(bonus / 3), bonus % 3);
     const vehicle = order[job];
-    const transfer = vehicle === 0 && [1, 3, 5, 8].includes(story);
-    const sim = simulation(vehicle, undefined, part, piles[slot], transfer);
+    const transfer = vehicle === 0 && story === 1;
+    const sim = simulation(
+      vehicle,
+      undefined,
+      part,
+      piles[slot],
+      transfer,
+      loadFor(story, vehicle),
+    );
     for (let j = 0; j < 60; j++) sim.step(0);
     assert.ok(!sim.done);
+    if (vehicle === 1 && !sim.crate)
+      assert.ok(sim.bodies.every((b) => b.position.y > 3));
     for (let j = 0; j < 900 && !sim.done; j++)
       sim.step(
         vehicle === 4 ? Math.floor(j / 100) % 2 : clamp(j / speed),
@@ -47,6 +57,10 @@ for (const speed of [1, 60, 180]) {
       assert.ok(
         sim.cargo.every((b) => b.position.x > 3.9 && b.position.y === 2),
       );
+    }
+    if (vehicle === 1) {
+      if (story === 8) assert.ok(sim.crate.x < -2.9 && sim.crate.y < 0.33);
+      else assert.ok(sim.returning && sim.position < 0.005);
     }
     if (vehicle === 1 && slot !== null)
       piles[slot] = sim.bodies.map((b) => [
