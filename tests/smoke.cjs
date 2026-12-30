@@ -25,6 +25,7 @@ const assert = require("node:assert/strict");
     };
   }, first);
   await p.goto(process.env.URL || "http://localhost:4173");
+  await p.tap("#city");
   const wait = (selector) => p.waitForSelector(selector, { timeout: 40000 });
   const snap = async (name) => {
     if (process.env.SHOTS)
@@ -34,14 +35,12 @@ const assert = require("node:assert/strict");
   const { journey } = await import("../journey.js");
   const { story, stars } = journey(first);
   assert.equal(await p.locator("#cards button").count(), 9);
-  assert.equal(
-    await p.locator('#cards img[src="/star.svg"]').count(),
-    3 * story + stars,
-  );
-  assert.equal(
-    await p.locator('#cards img[src="/star-empty.svg"]').count(),
-    27 - 3 * story - stars,
-  );
+  const ratings = await p.locator("#cards img").evaluateAll((icons) => {
+    const star = document.querySelector("#unlock strong img").src;
+    return icons.map((icon) => icon.src === star);
+  });
+  assert.equal(ratings.length, 27);
+  assert.equal(ratings.filter(Boolean).length, 3 * story + stars);
   await p.tap("#free");
   await p.tap("#tools button:nth-child(4)");
   await p.tap("canvas", { position: { x: 320, y: 240 } });
@@ -104,6 +103,7 @@ const assert = require("node:assert/strict");
     await p.tap("#reset");
     await p.tap("#cancel");
     await p.reload();
+    await p.tap("#city");
     await p.tap("#continue");
     await wait('body.explore[data-step="' + end + '"]');
   }

@@ -33,6 +33,7 @@ const { webkit, chromium } = require("playwright");
       };
     });
     await p.goto(process.env.URL || "http://localhost:4173");
+    await p.tap("#city");
     await p.tap("#fresh");
     await p.waitForFunction(
       () => playback.includes("speech") && playback.includes("music"),
@@ -41,6 +42,7 @@ const { webkit, chromium } = require("playwright");
     await p.tap("#sound");
     await p.tap("#music");
     await p.reload();
+    await p.tap("#city");
     await p.tap("#continue");
     await p.waitForTimeout(600);
     assert.deepEqual(await p.evaluate(() => playback), []);

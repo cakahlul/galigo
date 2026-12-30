@@ -82,8 +82,7 @@ export function simulation(
   }
   add(new Box(new Vec3(30, 0.5, 30)), 0, -0.5, 0);
   let driver, gate;
-  let loadInBucket = [],
-    dumped = false;
+  let loadInBucket = [];
   let rope,
     landed = false;
   const wet = [0, 0, 0, 0];
@@ -199,6 +198,7 @@ export function simulation(
     get cargo() {
       return loadInBucket;
     },
+    released: 0,
     wet,
     get returning() {
       return returning;
@@ -236,23 +236,24 @@ export function simulation(
             )
             .slice(0, 6);
         }
-        if (!dumped) {
-          dumped = t >= 0.68;
-          loadInBucket.forEach((b, j) => {
-            b.wakeUp();
-            b.collisionFilterMask = dumped && !transfer ? -1 : 0;
-            if (dumped) {
-              b.velocity.set(1.6, -1, 0);
-              return;
-            }
-            const x = -0.4 - 0.45 * (j % 2);
-            b.position.set(
-              pose.x + x * Math.cos(pose.curl) + 0.5 * Math.sin(pose.curl),
-              pose.y + x * Math.sin(pose.curl) - 0.5 * Math.cos(pose.curl),
-              -0.88 + Math.floor(j / 2) * 0.44,
-            );
-            b.velocity.setZero();
-          });
+        // The front row spills first. Reversing the arm cannot pull it back.
+        for (let j = state.released; j < loadInBucket.length; j++) {
+          const b = loadInBucket[j];
+          b.wakeUp();
+          if (t >= 0.65 + j * 0.014) {
+            state.released++;
+            b.collisionFilterMask = transfer ? 0 : -1;
+            b.velocity.set(1.6, -1, 0);
+            continue;
+          }
+          b.collisionFilterMask = 0;
+          const x = j < 3 ? -0.85 : -0.4;
+          b.position.set(
+            pose.x + x * Math.cos(pose.curl) + 0.5 * Math.sin(pose.curl),
+            pose.y + x * Math.sin(pose.curl) - 0.5 * Math.cos(pose.curl),
+            -0.88 + (j % 3) * 0.44,
+          );
+          b.velocity.setZero();
         }
         driver.velocity.x = (pose.x - driver.position.x) / dt;
         driver.velocity.y = (pose.y - driver.position.y) / dt;
@@ -301,10 +302,11 @@ export function simulation(
       world.step(dt);
       if (vehicle === 0) {
         state.progress = position;
-        if (transfer && dumped) {
+        if (transfer) {
           // Guide the falling load into the smaller truck bed.
-          for (const [j, b] of loadInBucket.entries()) {
-            const slot = 4.05 + 0.45 * (j % 2);
+          for (let j = 0; j < state.released; j++) {
+            const b = loadInBucket[j];
+            const slot = j < 3 ? 4.05 : 4.5;
             b.velocity.x = (slot - b.position.x) * 12;
             if (b.position.y <= 2) {
               b.position.y = 2;
@@ -313,7 +315,7 @@ export function simulation(
           }
         }
         state.done =
-          dumped &&
+          state.released === loadInBucket.length &&
           position > 0.95 &&
           loadInBucket.every((b) =>
             transfer

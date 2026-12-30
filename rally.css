@@ -1,0 +1,378 @@
+body.rally {
+  background: linear-gradient(#169fff, #78ddff 35%, #fff6ca 68%);
+}
+body:not(.home) #home,
+body:not(.rally) #hud,
+body:not(.landing) #homeTown,
+.home :is(#stars, #back, #reset),
+body:not(.home) :is(#tour, #playback),
+.rally :is(header, footer, #stars, #back, #reset),
+.rally aside,
+#pit [hidden] {
+  display: none;
+}
+.home aside {
+  top: 3.5%;
+  right: 3%;
+  gap: 1vw;
+}
+.home aside button,
+#pause,
+#homeTown {
+  width: clamp(44px, 7.6vmin, 72px);
+  background: linear-gradient(white, #dcf6ff);
+  border: 3px solid white;
+  box-shadow:
+    0 4px #74b4dd,
+    0 6px 0 2px #153963,
+    0 9px 10px #073d6d55;
+}
+#homeTown {
+  position: absolute;
+  left: 2%;
+  top: 2%;
+  font: 700 36px/1 sans-serif;
+}
+.landing header {
+  left: calc(4% + clamp(44px, 7.6vmin, 72px));
+}
+.score {
+  display: flex;
+  align-items: center;
+  gap: 0.65vmin;
+  position: absolute;
+  left: 3%;
+  top: 4%;
+  height: clamp(38px, 6.7vmin, 68px);
+  padding: 0 1.7vmin;
+  color: white;
+  background: #113761ee;
+  border: 3px solid #fff;
+  border-radius: 10vmin;
+  box-shadow: 0 0.5vmin #16345566;
+  font-size: clamp(16px, 2.8vmin, 30px);
+}
+.score svg,
+.score img {
+  height: 74%;
+}
+.score strong {
+  font-weight: 400;
+  color: #ffda38;
+  font-size: 1.3em;
+  margin-left: 0.5vmin;
+}
+#home {
+  position: absolute;
+  display: flex;
+  top: 3.5%;
+  left: 50%;
+  transform: translateX(-50%);
+  gap: 1.6vmin;
+}
+#home button,
+.home #tour,
+.home #playback {
+  white-space: nowrap;
+  width: auto;
+  aspect-ratio: auto;
+  border-radius: 3vmin;
+  font: clamp(13px, 2.6vmin, 28px) "Lilita One";
+  min-height: 44px;
+  padding: 0.45em 0.8em;
+  gap: 0.42em;
+  box-shadow:
+    0 4px #91afbe,
+    0 6px 0 2px #123052;
+}
+#home img,
+#home svg {
+  width: 1.5em;
+}
+#home #city {
+  background: #ffda32;
+  box-shadow:
+    0 4px #ef8812,
+    0 6px 0 2px #123052;
+}
+#home #sandpit {
+  background: #92f3be;
+  box-shadow:
+    0 4px #2daa89,
+    0 6px 0 2px #123052;
+}
+#record:empty {
+  display: none;
+}
+#record {
+  color: #603800;
+  background: #ffdf59;
+  border-radius: 1em;
+  padding: 0 0.35em;
+}
+.home footer {
+  bottom: 3%;
+  gap: 2vmin;
+}
+.home footer button {
+  pointer-events: auto;
+}
+.home nav {
+  background: #153652;
+  gap: 1.5vmin;
+  box-shadow:
+    0 5px #102540,
+    0 8px 20px #27170844;
+}
+.home nav button {
+  background: #effaff;
+  box-shadow: inset 0 -5px #b8d9ed;
+  width: clamp(44px, 11vmin, 118px);
+}
+.home nav [aria-pressed="true"] {
+  background: #ffcf26;
+  box-shadow: inset 0 -5px #f4910e;
+  outline: 3px solid white;
+}
+.home #playback {
+  background: #ffda32;
+  font: 900 clamp(20px, 4vmin, 44px) system-ui;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  padding: 0;
+  width: clamp(44px, 9vmin, 90px);
+}
+.home #tour[aria-pressed="true"] {
+  background: #8efa99;
+}
+.home #guide {
+  position: absolute;
+  bottom: calc(100% + 1.5vmin);
+  width: auto;
+  padding: 0.6vmin 2vmin;
+  border-radius: 5vmin;
+  font-size: clamp(14px, 2.6vmin, 26px);
+}
+.home #track {
+  display: none;
+}
+.home header {
+  top: 2.5%;
+}
+.home header h1 {
+  font-size: min(6vmin, 6vw);
+}
+.home #horn {
+  width: clamp(40px, 8.5vmin, 96px);
+}
+@media (orientation: portrait) {
+  #home {
+    top: calc(4% + clamp(56px, 9vmin, 102px));
+    gap: 2vw;
+  }
+  #home button {
+    font-size: clamp(12px, 3.2vw, 20px);
+    padding: 0.35em 0.52em;
+  }
+  .home header h1 {
+    font-size: min(8vmin, 50px);
+  }
+  .home footer {
+    bottom: 4%;
+  }
+  .home nav button {
+    width: 13.8vw;
+  }
+  .home #guide {
+    bottom: calc(100% + 4vmin);
+  }
+  .home #tour,
+  .home #playback {
+    position: absolute;
+    bottom: calc(100% + 2.5vmin);
+  }
+  .home #tour {
+    right: 3%;
+  }
+  .home #playback {
+    left: 3%;
+  }
+}
+@media (orientation: landscape) and (max-aspect-ratio: 7/5),
+  (orientation: landscape) and (max-width: 740px) {
+  #home {
+    gap: 1vw;
+  }
+  #home button {
+    font-size: clamp(13px, 2.4vmin, 26px);
+    min-height: 38px;
+    padding: 0.35em 0.52em;
+  }
+  .home header h1 {
+    display: none;
+  }
+  .home aside button {
+    width: clamp(38px, 7.6vmin, 72px);
+  }
+}
+@media (orientation: landscape) and (max-width: 550px) {
+  #home {
+    left: 46%;
+  }
+  #home button {
+    font-size: 12px;
+    padding: 0.3em;
+  }
+  #record {
+    display: none;
+  }
+}
+#steering {
+  display: flex;
+  gap: 1.1em;
+}
+#steering button,
+#jump {
+  font: clamp(13px, min(2.05vw, 3.6vh), 36px) "Lilita One";
+  aspect-ratio: auto;
+  width: auto;
+  min-height: 44px;
+  white-space: nowrap;
+  padding: 0.44em 0.8em;
+  border-radius: 2em;
+  border: 0.12em solid white;
+  background: linear-gradient(#fff, #e1f5ff);
+  box-shadow:
+    0 0.18em #89c0d9,
+    0 0.11em 0 0.22em #102e59,
+    0 0.55em 0.45em #39190540;
+  transition: scale 0.15s;
+}
+
+#jump {
+  margin: 0 auto min(4.5vh, 3.3vw);
+  padding: 0.12em 1em;
+  font-size: min(5.2vw, 8.7vh);
+  color: white;
+  -webkit-text-stroke: 0.085em #126d40;
+  paint-order: stroke fill;
+  text-shadow: 0 0.055em #126d40;
+  background: linear-gradient(#a6f939, #37ce24 55%, #21bd29);
+  border: 0.065em solid #ebffab;
+  box-shadow:
+    0 0.1em #0d993a,
+    0 0.065em 0 0.14em #102e59,
+    0 0.28em 0.28em #39190555;
+}
+#hud {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+#hud button {
+  pointer-events: auto;
+}
+#pause {
+  position: absolute;
+  top: 3%;
+  right: 3%;
+  font: bold 26px sans-serif;
+}
+#distance {
+  position: absolute;
+  top: 6%;
+  left: 34%;
+  width: 32%;
+  height: clamp(15px, 3vmin, 25px);
+  accent-color: #95f326;
+  background: #143962;
+  border-radius: 20px;
+  border: 3px solid white;
+  overflow: hidden;
+}
+#distance::-webkit-progress-bar {
+  background: #143962;
+}
+#distance::-webkit-progress-value {
+  background: #95f326;
+  border-radius: 20px;
+}
+#feedback {
+  position: absolute;
+  top: 14%;
+  width: 100%;
+  color: white;
+  text-align: center;
+  font-size: clamp(24px, 5vmin, 60px);
+  -webkit-text-stroke: 0.13em #132c56;
+  paint-order: stroke fill;
+}
+#steering,
+#jump {
+  position: absolute;
+  bottom: 6%;
+  left: 4%;
+}
+#steering button,
+#jump {
+  width: clamp(62px, 13vmin, 110px);
+  aspect-ratio: 1;
+  padding: 0;
+  font-size: clamp(24px, 5vmin, 40px);
+}
+#jump {
+  left: auto;
+  right: 4%;
+  margin: 0;
+  font-size: clamp(16px, 3.2vmin, 26px);
+  flex-direction: column;
+  gap: 0;
+}
+#jump svg {
+  transform: rotate(-90deg);
+  width: 45%;
+  stroke: #126d40;
+  stroke-width: 3;
+}
+#pit {
+  width: min(92vw, 460px);
+}
+#pit p {
+  font-size: clamp(18px, 3.4vmin, 30px);
+  margin: 0.5em auto;
+}
+#pit div {
+  margin-top: 2vmin;
+}
+@media (max-aspect-ratio: 1/1) {
+  .home aside {
+    top: 3%;
+    flex-direction: row;
+    gap: 12px;
+  }
+  .landing header h1 {
+    display: none;
+  }
+  #distance {
+    left: 38%;
+    width: 37%;
+  }
+}
+.score svg {
+  width: 1.25em;
+}
+.score small {
+  white-space: nowrap;
+}
+
+#pit div button {
+  margin: 0;
+}
+#pit div {
+  gap: 1em;
+}
+
+#pit #best {
+  font-size: clamp(14px, 2.6vmin, 20px);
+  margin-bottom: 1em;
+}

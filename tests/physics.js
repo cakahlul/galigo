@@ -92,5 +92,10 @@ for (let j = 0; j < 240; j++) dig.step(0.75);
 const lifted = dig.bodies.filter((b) => b.position.y > 2);
 assert.ok(lifted.length >= 6);
 assert.equal(dig.done, false);
-for (let j = 0; j < 180; j++) dig.step(1);
+const released = new Set();
+for (let j = 0; j < 180; j++) {
+  dig.step(1);
+  released.add(dig.released);
+}
+assert.deepEqual([...released], [0, 1, 2, 3, 4, 5, 6]);
 assert.ok(dig.done && lifted.every((b) => b.position.y < 1.3));

@@ -1,19 +1,35 @@
-[![GaliGo! — Gali. Angkat. Bangun! Main sekarang](docs/banner.png)](https://galigo-gg.vercel.app/)
+[![GaliGo! • Gali, angkat, bangun! A yellow excavator loads a dump truck.](public/galigo.jpg)](https://galigo-gg.vercel.app/)
 
 <p align="center">
-  <strong><a href="https://galigo-gg.vercel.app/">Play GaliGo!</a></strong> &nbsp; • &nbsp;
-  <a href="#meet-the-crew">Meet the crew</a> &nbsp; • &nbsp;
-  <a href="#play-together">Play together</a> &nbsp; • &nbsp;
+  <strong><a href="https://galigo-gg.vercel.app/">Play GaliGo!</a></strong> ·
+  <a href="#take-the-controls">Controls</a> ·
+  <a href="#kota-gogo">Stories</a> ·
   <a href="#run-locally">Run locally</a>
 </p>
 
-# GaliGo! | Gali. Angkat. Bangun!
+# GaliGo! • Dunia Alat Berat
 
-**Dig a pond for a duck, build a bridge for an elephant, or unearth a dinosaur.**
+**A 3D construction playground for kids, entirely in Bahasa Indonesia.**
 
-GaliGo! is a 3D construction game for little hands. Children can steer five machines through **9 stories and 31 jobs**, earn **27 stars**, or explore the sandbox at their own pace. Gogo gives spoken instructions and encouragement in Bahasa Indonesia.
+The excavator starts digging as soon as the game opens. Watch the dump truck reverse under the bucket, catch the sand and tip it out. The bulldozer rolls in to spread that same pile into a road.
 
-## Meet the crew
+![The working excavator, dump truck and five machine controls](docs/alat-berat.jpg)
+
+## Take the controls
+
+| Your child wants to… | Try this |
+| --- | --- |
+| Watch a favorite machine | Tap its picture. The job repeats until you switch. |
+| See the whole crew | Tap **Semua** to cycle through ten jobs with the excavator, dump truck, bulldozer, water truck and crane. |
+| Work the machine | Drag it in the arrow’s direction. Tap for Gogo’s help. |
+| Pause or resume | Tap **Ⅱ** or **▶**. With reduced motion enabled, tap **▶** to start. |
+| Make some noise | Tap the smiling excavator logo to honk. |
+
+Watching the machines leaves saved stories untouched. Choose **Kota Gogo** for projects, **Main bebas** to play in the sand, or **Balap** for a [truck race](#rali-bintang).
+
+## Kota Gogo
+
+Dig a pond for a duck, build a bridge for an elephant, or uncover dinosaur bones. The town has **9 stories, 31 jobs and 27 stars**. Gogo talks children through each job in Indonesian.
 
 ![Gogo’s town with nine playable projects, weather and paint controls, and the sandbox button](docs/town.png)
 
@@ -39,12 +55,12 @@ Use the palette to change the truck, walls, roof and flowers. Tap the weather bu
 
 | Drive to the site | Take the controls |
 | :---: | :---: |
-| ![Driving the yellow excavator along the marked road](docs/drive.png) | ![Excavator lifting dinosaur bones beside the waiting dump truck](docs/fossils.png) |
+| ![Driving the yellow excavator along the marked road](docs/drive.png) | ![Excavator uncovering dinosaur bones in Taman Dino](docs/fossils.png) |
 | Drag the machine right and hold. Slide up or down to steer. Release to brake. | Drag the tool in the direction shown. Tap the machine for help. |
 
-**First visit?** [Open GaliGo!](https://galigo-gg.vercel.app/) in landscape and choose **Mulai baru**. Tap the ground to walk. The green ring shows which machine to visit. Tap the machine itself. After five idle seconds a hand shows where to start. It disappears when you touch the machine.
+**First visit?** [Open GaliGo!](https://galigo-gg.vercel.app/) in landscape and choose **Kota Gogo** then **Mulai baru**. Tap the ground to walk. The green ring shows which machine to visit. Tap the machine itself. After five idle seconds a hand shows where to start. It disappears when you touch the machine.
 
-**Coming back?** Choose **Lanjutkan**. The browser saves progress after each job. The house button leaves a job, the grid opens the menu, and the round arrow asks before resetting. Tap an animal project in town to resume it. Clearing browser storage removes saved progress.
+**Coming back?** Open **Kota Gogo** and choose **Lanjutkan**. The browser saves progress after each job. The house button leaves a job. The grid opens town. The round arrow asks before resetting. Tap an animal project in town to resume it. Clearing browser storage removes saved progress.
 
 **Finished the house?** Watch all five machines dance. Choose **Kota Gogo** to return to town with your stars, **Lihat rumah** to admire the build, or **Main lagi** to reset progress.
 
@@ -54,11 +70,21 @@ Tap the picture in the top left during a job to hear Gogo explain the material i
 
 The truck opens its tailgate to tip loose loads and lowers its bed before leaving. Fossils travel in a crate. A hoist lifts the crate from the stationary truck and sets it down gently.
 
+## Rali Bintang
+
+Tap **Balap** for an optional race. The truck drives forward on its own. Collect up to **36 stars** across four ramps and two bridges. Every third star gives a speed boost. At 3, 9 and 18 stars, a rabbit, a dinosaur and an elephant climb aboard. Star lanes change each run. The best score stays on this device.
+
+| Action | Touch or mouse | Keyboard |
+| --- | --- | --- |
+| Steer | Tap an arrow for one lane, hold to keep turning, or drag across the road | Left and right arrows or A and D |
+| Jump | Tap **Lompat** for high stars | Space or up arrow |
+| Pause | Tap **Ⅱ** | Escape |
+
 ## Listen for Gogo
 
 > “Hebat! Teruskan!” — Great job! Keep going!
 
-Indonesian instructions and praise come with the game. Music softens when Gogo speaks. The speaker controls voices and effects, the note controls music, and the hard hat honks. If the browser waits for a gesture, a small play badge appears on the audio controls. Tap to begin.
+Indonesian instructions and praise come with the game. Music softens when Gogo speaks. Use the speaker for voices and effects and the musical note for music. If the browser waits for a gesture, a small play badge appears on the audio controls. Tap to begin.
 
 ## Run locally
 
@@ -81,11 +107,13 @@ Three.js renders the town and work sites with textured terrain, reflective water
 <details>
 <summary><strong>Test the game</strong></summary>
 
-Run `node tests/physics.js` to check steering and all 31 jobs at different drag speeds.
+Run `node tests/physics.js` to check steering and all 31 jobs at different drag speeds. Run `node tests/rally.js` to check ramp landings, steering limits and a perfect run.
 
 For browser checks, install Playwright with `npm install --no-save playwright` and `npx playwright install chromium`. Start `npm run build && npx vite preview`, then run these in another terminal.
 
 ```sh
+node tests/machines.cjs
+node tests/rally.cjs
 node tests/audio.cjs
 node tests/smoke.cjs
 node tests/town.cjs

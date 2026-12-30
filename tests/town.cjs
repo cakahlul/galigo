@@ -14,6 +14,7 @@ const assert = require("node:assert/strict");
       throw err;
     });
     await p.goto(process.env.URL || "http://localhost:4173");
+    await p.tap("#city");
     await p.tap("#paint");
     for (const button of await p.locator("#paints button").all())
       await button.tap();
@@ -41,8 +42,21 @@ const assert = require("node:assert/strict");
       }
       await p.waitForSelector("body.landing");
       await p.reload();
+      await p.tap("#city");
       await p.waitForSelector(tile);
-      assert.equal(await p.locator(tile + ' img[src="/star.svg"]').count(), 3);
+      const rating = p.locator(tile + " small");
+      assert.equal(await rating.getAttribute("aria-label"), "3 dari 3 bintang");
+      assert.equal(await rating.locator("img").count(), 3);
+      assert.ok(
+        await rating
+          .locator("img")
+          .evaluateAll((images) =>
+            images.every(
+              (image) =>
+                image.src === document.querySelector("#unlock strong img").src,
+            ),
+          ),
+      );
       console.log("Completed", project);
     }
     const save = await p.evaluate(() => JSON.parse(localStorage.galigoJourney));

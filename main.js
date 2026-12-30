@@ -1,3 +1,4 @@
+import { rally } from "./rally.js";
 import { sandPile, dress, sample, loadFor } from "./cargo.js";
 import { jobCount, mission, stories, finishLine, journey } from "./journey.js";
 import {
@@ -122,9 +123,54 @@ function bar(p, c, x, y, X, Y, z, w, d = w) {
   return a;
 }
 const rigs = [],
-  names = ["Ekskavator", "Truk jungkit", "Derek", "Bulldozer", "Truk air"];
+  names = ["Ekskavator", "Truk jungkit", "Derek", "Buldoser", "Truk air"];
 const buttons = [],
   nav = document.querySelector("nav");
+function roll(rig, distance) {
+  for (const wheel of rig.wheels)
+    wheel.rotation.z = -distance / (rig.tracks.length ? 0.34 : 0.59);
+  // Bottom links stay planted while the top run travels forward.
+  const half = 3 + Math.PI * 0.46;
+  rig.tracks.forEach((shoe, i) => {
+    const phase = T.MathUtils.euclideanModulo(
+      distance + ((i % 42) * half) / 21,
+      2 * half,
+    );
+    const sign = phase < half ? 1 : -1;
+    const d = phase % half;
+    const angle = Math.max(0, d - 3) / 0.46;
+    shoe.position.x = sign * (Math.min(d, 3) - 1.5 + 0.46 * Math.sin(angle));
+    shoe.position.y = 0.53 + sign * 0.46 * Math.cos(angle);
+    shoe.rotation.z = -angle;
+  });
+}
+
+function hydraulic(joint, x, y, pinX, pinY, z, length) {
+  const ram = group(joint.parent, x, y, joint.position.z + z);
+  cyl(ram, black, 0, length / 2, 0, 0.101, length);
+  cyl(ram, steel, 0, length, 0, 0.108, 0.07);
+  cyl(ram, black, 0, 0, 0, 0.13, 0.35, true);
+  const rod = cyl(ram, steel, 0, 0, 0, 0.058, 1);
+  cyl(joint, black, pinX, pinY, z, 0.133, 0.35, true);
+  cyl(joint, steel, pinX, pinY, z, 0.079, 0.38, true);
+  // Keep both ends pinned as the joint turns.
+  return () => {
+    const c = Math.cos(joint.rotation.z),
+      s = Math.sin(joint.rotation.z);
+    const dx = joint.position.x + pinX * c - pinY * s - x;
+    const dy = joint.position.y + pinX * s + pinY * c - y;
+    ram.rotation.z = Math.atan2(-dx, dy);
+    rod.scale.y = Math.hypot(dx, dy) - length;
+    rod.position.y = length + rod.scale.y / 2;
+  };
+}
+function poseExcavator(rig, phase) {
+  const pose = excavator(phase);
+  rig.tool.rotation.z = pose.boom;
+  rig.arm.rotation.z = pose.stick;
+  rig.scoop.rotation.z = pose.curl - pose.boom - pose.stick;
+  for (const move of rig.rams) move();
+}
 renderer.setSize(192, 192);
 camera.position.set(5, 4, 10);
 camera.lookAt(0, 1.9, 0);
@@ -135,7 +181,7 @@ for (let i = 0; i < 5; i++) {
   const base = group(root),
     tool = group(base),
     target = group(scene);
-  rigs.push({ root, base, tool, target, wheels: [] });
+  rigs.push({ root, base, tool, target, wheels: [], tracks: [] });
   box(base, black, 0, 0.87, 0, 3.45, 0.54, 1.66, 0.14);
   for (const s of [-1, 1]) {
     if (!truck) box(base, black, 0, 0.53, s * 0.93, 3.94, 1.06, 0.61, 0.5);
@@ -154,6 +200,7 @@ for (let i = 0; i < 5; i++) {
         true,
       );
       const hub = group(base, x, truck ? r : 0.53, s * 1.38);
+      hub.name = "wheel";
       rigs[i].wheels.push(hub);
       if (truck) {
         const tread = new T.Group();
@@ -188,10 +235,12 @@ for (let i = 0; i < 5; i++) {
       box(hub, white, 0, r * 0.54, 0, 0.06, r * 0.21, 0.04);
     }
     if (!truck)
-      for (let j = -7; j <= 7; j++)
-        for (const y of [0.08, 0.98])
-          box(base, 0x383e47, j * 0.212, y, s * 0.94, 0.145, 0.15, 0.7);
+      for (let j = 0; j < 42; j++)
+        rigs[i].tracks.push(
+          box(base, 0x383e47, 0, 0, s * 0.94, 0.17, 0.14, 0.7),
+        );
   }
+  roll(rigs[i], 0);
   box(base, color, 0, 1.43, 0, 3.76, 0.74, 2.1, 0.19);
   const cab = group(base, truck ? 1.19 : -0.25, 1.76, truck ? 0 : 0.42);
   const depth = truck ? 1.96 : 1.15;
@@ -257,16 +306,14 @@ for (let i = 0; i < 5; i++) {
     tool.position.set(0.64, 1.81, -0.44);
     bar(tool, color, 0, 0, 1.46, 2.5, 0, 0.54, 0.54);
     bar(tool, color, 1.35, 2.43, 3.12, 1.91, 0, 0.49, 0.52);
-    bar(tool, black, 0.04, -0.12, 0.64, 1.1, 0.34, 0.17);
-    bar(tool, white, 0.64, 1.1, 1.3, 2.18, 0.34, 0.097);
-    bar(tool, black, 1.39, 2.76, 2.56, 2.4, 0, 0.17);
-    bar(tool, steel, 2.56, 2.4, 3.45, 2.2, 0, 0.11);
     const arm = group(tool, 3.09, 1.93);
     rigs[i].arm = arm;
     if (i === 0) {
+      bar(tool, yellow, 1.39, 2.4, 1.39, 2.76, 0.08, 0.25, 0.27);
+      bar(arm, yellow, 0, 0, 0.44, 0.18, 0, 0.37, 0.39);
       bar(arm, yellow, 0.47, 0.43, 0.34, -2.4, 0, 0.4, 0.41);
-      bar(arm, steel, 0.7, 0.12, 0.57, -2.29, 0.1, 0.13);
       const scoop = group(arm, 0.34, -2.35);
+      bar(scoop, black, 0, -0.05, 0.38, 0.14, 0.22, 0.22);
       box(scoop, black, 0, -0.36, 0, 0.33, 1.05, 1.21, 0.13).rotation.z = -0.25;
       box(scoop, black, -0.53, -0.82, 0, 1.18, 0.22, 1.24, 0.06);
       for (const s of [-1, 1])
@@ -274,7 +321,17 @@ for (let i = 0; i < 5; i++) {
       for (let j = -2; j <= 2; j++)
         box(scoop, steel, -1.17, -0.85, j * 0.26, 0.34, 0.16, 0.16);
       rigs[i].scoop = scoop;
+      rigs[i].rams = [
+        hydraulic(tool, 1.62, 1.81, 1.34, 2.08, 0.34, 1.38),
+        hydraulic(arm, 1.39, 2.76, 0.47, 0.43, 0.23, 1.14),
+        hydraulic(scoop, 0.71, 0.07, 0.38, 0.14, 0.23, 1.44),
+      ];
+      poseExcavator(rigs[i], 0);
     } else {
+      bar(tool, black, 0.04, -0.12, 0.64, 1.1, 0.34, 0.17);
+      bar(tool, white, 0.64, 1.1, 1.3, 2.18, 0.34, 0.097);
+      bar(tool, black, 1.39, 2.76, 2.56, 2.4, 0, 0.17);
+      bar(tool, steel, 2.56, 2.4, 3.45, 2.2, 0, 0.11);
       rigs[i].line = cyl(arm, black, 0, -1, 0, 0.04, 2);
       rigs[i].hook = box(arm, yellow, 0, -2, 0, 0.44, 0.4, 0.44);
     }
@@ -312,8 +369,8 @@ for (let i = 0; i < 5; i++) {
   btn.ariaLabel = names[i];
   const img = new Image();
   img.alt = "";
-  root.position.x = i === 0 || i === 2 ? -1 : 0;
-  camera.zoom = i === 0 || i === 2 ? 0.86 : 1.17;
+  root.position.x = i === 0 ? -1.35 : i === 2 ? -1 : 0;
+  camera.zoom = i === 0 ? 0.68 : i === 2 ? 0.86 : 1.17;
   camera.updateProjectionMatrix();
   renderer.render(scene, camera);
   img.src = renderer.domElement.toDataURL();
@@ -351,7 +408,7 @@ grain(0xeac281, 9, 100);
 grain(0xefad54, 1, 100);
 grain(0xf6b95b, 1, 100);
 grain(0xa46939, 6, 135);
-for (const water of [0x24bbf5, 0x29bde8, 0x5abde1])
+for (const water of [0x24bbf5, 0x29bde8, 0x5abde1, 0x249fea])
   Object.assign(material(water), {
     roughness: 0.14,
     metalness: 0.26,
@@ -523,10 +580,13 @@ for (let j = 0; j < 24; j++) {
 }
 for (let j = 0; j < 24; j++)
   mesh(rigs[3].target, rock, steel, 0, 0, 0).scale.setScalar(0.239);
+const waterAxis = new T.Vector3(0, 1, 0),
+  flow = new T.Vector3();
 for (let j = 0; j < 36; j++)
-  oval(rigs[4].target, 0x249fea, 0, 0, 0, 0.11, 0.11, 0.11);
+  oval(rigs[4].target, 0x249fea, 0, 0, 0, 0.06, 0.11, 0.06);
 const options = {
   music: true,
+  record: 0,
   sound: true,
   step: 0,
   started: false,
@@ -539,6 +599,8 @@ try {
   const old = JSON.parse(
     localStorage.galigoJourney || localStorage.galigo || "{}",
   );
+  if (Number.isInteger(old.record) && old.record >= 0 && old.record <= 36)
+    options.record = old.record;
   options.music = old.music !== false;
   options.sound = old.sound !== false;
   if (Number.isInteger(old.step) && old.step >= 0 && old.step <= finishLine) {
@@ -685,7 +747,7 @@ function stopVoice() {
   volume.gain.value = 0.22;
 }
 function tone(freq, end, len, type = "sine") {
-  if (!options.sound) return;
+  if (!options.sound || ctx.state !== "running") return;
   const o = ctx.createOscillator(),
     g = ctx.createGain(),
     t = ctx.currentTime;
@@ -954,6 +1016,7 @@ for (let j = 0; j < 24; j++)
   ).scale.setScalar(0.235);
 const groundSand = put(scene, sandPile(12, 5), 0, 0, 0);
 const bedSand = put(rigs[1].tool, sandPile(2.61, 2.15), 1.18, 1.31, 0);
+bedSand.name = "sand";
 const loadedSand = routeCargo.children.map((m) => ({
   x: m.position.x + 0.82,
   z: m.position.z,
@@ -1197,10 +1260,10 @@ function showLesson(kind) {
 const actionLabel = guide.querySelector("label");
 function action(text) {
   const cue =
-    mode === "work"
+    mode === "work" || mode === "home"
       ? (sim.crate ? "Derek" : names[index]) + " · " + text
       : text;
-  if (actionLabel.textContent === cue) return;
+  if (actionLabel.textContent === cue && canvas.ariaLabel) return;
   actionLabel.textContent = cue;
   canvas.ariaLabel = cue + ". Ketuk alat berat untuk dibantu.";
 }
@@ -1216,8 +1279,8 @@ const directions = ["left", "up", "down", "right", "sweep"];
 const voices = [20, 21, 24, 22, 23];
 function speakJob() {
   if (mode === "drive") say(19);
-  else if (mode === "work" && sim.crate) say(69);
-  else if (mode === "work" && assist) say([64, 65, 67, 66, 68][index]);
+  else if (sim.crate) say(69);
+  else if (assist) say([64, 65, 67, 66, 68][index]);
   else if (mode === "work")
     say(
       stage.story !== 5
@@ -1417,6 +1480,14 @@ function startEngine() {
   node.start();
   engine = { node, gain };
 }
+function rev(speed) {
+  if (engine)
+    engine.node.frequency.setTargetAtTime(
+      55 + Math.abs(speed) * 13,
+      ctx.currentTime,
+      0.035,
+    );
+}
 function stopEngine() {
   if (!engine) return;
   engine.gain.gain.setTargetAtTime(0.0001, ctx.currentTime, 0.04);
@@ -1435,15 +1506,17 @@ function switchMode(next) {
   cancelAnimationFrame(frame);
   cancelAnimationFrame(walkFrame);
   clearTimeout(timer);
+  if (mode === "home") stopVoice();
   release();
   assist = false;
   mode = next;
   needsHint = ["explore", "drive", "work"].includes(next);
-  canvas.tabIndex = next === "drive" || next === "work" ? 0 : -1;
+  canvas.tabIndex = ["drive", "work", "home"].includes(next) ? 0 : -1;
   canvas.removeAttribute("aria-label");
   resetHint();
   slings.visible =
     groundSand.visible =
+    scoopSand.visible =
     bedSand.visible =
     gantry.visible =
     crate.visible =
@@ -1540,7 +1613,86 @@ function visit(i) {
   const [x, z] = parking[i];
   walk(x * 0.69, z + (z < 0 ? 1.74 : -1.8), i);
 }
-buttons.forEach((b, i) => (b.onclick = () => visit(i)));
+// Independent play uses the same machines and contacts without advancing a story.
+const demonstrations = [
+  [1, 0],
+  [1, 1],
+  [1, 2],
+  [3, 2],
+  [7, 2],
+  [8, 0],
+  [8, 1],
+  [6, 1],
+  [0, 2],
+  [8, 2],
+];
+let tour = !reduced.matches,
+  paused = false,
+  demo = 0;
+function machines(n = 0, automatic = !reduced.matches) {
+  const pile =
+    mode === "home" && demo === 1 && n === 2 && sim.done ? dumpedPile() : [];
+  demo = n;
+  stage = mission(...demonstrations[demo]);
+  index = order[stage.job];
+  rig = rigs[index];
+  rig.target.position.x = 0;
+  rig.tool.rotation.z = 0;
+  if (rig.arm) rig.arm.scale.y = 1;
+  if (rig.gate) rig.gate.rotation.z = 0;
+  work("home", pile);
+  paused = false;
+  assist = automatic;
+  buttons.forEach((button, j) => {
+    button.disabled = false;
+    button.classList.remove("won");
+    button.ariaPressed = String(index === j);
+  });
+  $("tour").ariaPressed = String(tour);
+  $("record").textContent = options.record ? "★ " + options.record : "";
+  showPlayback();
+}
+function showPlayback() {
+  const playing = assist && !paused;
+  $("playback").textContent = playing ? "Ⅱ" : "▶";
+  $("playback").ariaLabel = playing ? "Jeda" : "Putar";
+}
+$("playback").onclick = () => {
+  audio();
+  if (assist && !paused) {
+    paused = true;
+    cancelAnimationFrame(frame);
+    stopEngine();
+  } else {
+    assist = true;
+    paused = false;
+    resume();
+  }
+  showPlayback();
+};
+$("tour").onclick = () => {
+  audio();
+  tour = !tour;
+  $("tour").ariaPressed = String(tour);
+  if (tour && (!assist || paused)) $("playback").click();
+};
+buttons.forEach(
+  (b, i) =>
+    (b.onclick = () => {
+      if (mode !== "home") return visit(i);
+      audio();
+      tour = false;
+      machines(i === index ? demo : order.indexOf(i), true);
+      speakJob();
+    }),
+);
+$("city").onclick = () => {
+  audio();
+  landing();
+};
+$("sandpit").onclick = () => sandbox(machines);
+$("homeTown").onclick = () => machines();
+
 function navigate(e) {
   const ray = new T.Raycaster();
   ray.setFromCamera(
@@ -1584,10 +1736,7 @@ function depart(i) {
     rig.arm.rotation.z = 0;
     rig.arm.scale.y = 1;
   }
-  if (rig.scoop) {
-    rig.arm.rotation.z = 0.78;
-    rig.scoop.rotation.z = -0.78;
-  }
+  if (rig.scoop) poseExcavator(rig, 0);
   roadView.clear();
   const destination = stage.story === 5 ? house : plots[stage.story].plot;
   const view = destination.clone();
@@ -1612,8 +1761,8 @@ function impact(speed) {
   lastHit = performance.now();
   tone(90 + speed * 18, 42, 0.12, "triangle");
 }
-function work() {
-  switchMode("work");
+function work(next = "work", pile = options.piles[stage.pile]) {
+  switchMode(next);
   rig.root.visible = rig.target.visible = true;
   rig.root.position.set(homes[index], 0, 0);
   rig.root.rotation.y = 0;
@@ -1630,26 +1779,28 @@ function work() {
     bladeTrail.scale.x = 0.001;
     bladeTrail.material = sample(kind).surface;
   }
-  showLesson(
-    index === 4
-      ? stage.story === 3
-        ? "garden"
-        : [0, 6].includes(stage.story)
-          ? "pond"
-          : "water"
-      : index === 2 && stage.story !== 8
-        ? stage.story === 4
-          ? "tower"
-          : stage.story === 7
-            ? "bridge"
-            : ["foundation", "wall", "roof"][stage.part]
-        : kind,
-  );
+  if (next === "work")
+    showLesson(
+      index === 4
+        ? stage.story === 3
+          ? "garden"
+          : [0, 6].includes(stage.story)
+            ? "pond"
+            : "water"
+        : index === 2 && stage.story !== 8
+          ? stage.story === 4
+            ? "tower"
+            : stage.story === 7
+              ? "bridge"
+              : ["foundation", "wall", "roof"][stage.part]
+          : kind,
+    );
   chooseFriend();
   passenger.scale.setScalar(0.85);
   passenger.position.set(index === 1 ? 4.5 : -4.1, 0, -3.5);
   passenger.rotation.z = 0;
   receiver.visible = index === 0 && stage.story === 1;
+  if (receiver.visible) bedSand.updateSurface(loadedSand);
   crossing.visible = index === 2 && stage.story === 7;
   fossil.visible = index === 2 && stage.story === 8;
   gem.visible = stage.story === 0;
@@ -1685,14 +1836,7 @@ function work() {
     p.visible = j <= stage.part;
     p.position.y = ground[j];
   });
-  sim = simulation(
-    index,
-    impact,
-    stage.part,
-    options.piles[stage.pile],
-    receiver.visible,
-    kind,
-  );
+  sim = simulation(index, impact, stage.part, pile, receiver.visible, kind);
   label(
     directions[index],
     stage.story !== 5
@@ -1705,7 +1849,7 @@ function work() {
   frame = requestAnimationFrame(loop);
 }
 function paintWork() {
-  const { root, target, arm, tool, scoop } = rig;
+  const { root, target, tool } = rig;
   const u = sim.position;
   if (index !== 2)
     sim.bodies.forEach((b, j) => {
@@ -1718,7 +1862,17 @@ function paintWork() {
         );
       }
       obj.position.copy(b.position);
-      obj.quaternion.copy(b.quaternion);
+      if (index === 4 && obj.visible) {
+        // Stretch each drop along its flight and flatten it on the wet ground.
+        if (b.position.y < 0.34) {
+          obj.quaternion.identity();
+          obj.scale.set(0.16, 0.025, 0.16);
+        } else {
+          flow.copy(b.velocity);
+          obj.scale.set(0.066, 0.04 + flow.length() * 0.022, 0.066);
+          obj.quaternion.setFromUnitVectors(waterAxis, flow.normalize());
+        }
+      } else obj.quaternion.copy(b.quaternion);
     });
   if (groundSand.visible) {
     const bed = [],
@@ -1749,10 +1903,29 @@ function paintWork() {
       exposed.visible = u > 0.52;
     }
     action(u < 0.4 ? "Keruk" : u < 0.78 ? "Angkat" : "Tuang");
-    const pose = excavator(0.78 * u);
-    tool.rotation.z = pose.boom;
-    arm.rotation.z = pose.stick;
-    scoop.rotation.z = pose.curl - pose.boom - pose.stick;
+    const returning =
+      mode === "home" ? T.MathUtils.smoothstep(settle, 0.42, 1.6) : 0;
+    poseExcavator(rig, 0.78 * u + 0.22 * returning);
+    if (receiver.visible) {
+      const travel =
+        1.3 *
+        (1 -
+          T.MathUtils.smoothstep(u, 0.56, 0.83) +
+          T.MathUtils.smoothstep(settle, 0.18, 1.24));
+      receiver.position.x = 4.75 + travel;
+      for (const wheel of receivingWheels)
+        wheel.rotation.z = -travel / (0.59 * receiver.scale.x);
+      let loaded = 0;
+      for (const [j, grain] of sim.cargo.entries()) {
+        if (j < sim.released && grain.position.y !== 2) continue;
+        target.children[sim.bodies.indexOf(grain)].visible = false;
+        if (j < sim.released) loaded++;
+      }
+      scoopSand.visible = sim.cargo.length > sim.released;
+      scoopSand.scale.y = (sim.cargo.length - sim.released) / 6;
+      receivedSand.visible = loaded > 0;
+      receivedSand.scale.y = loaded / 6;
+    }
   } else if (sim.crate) {
     crate.position.copy(sim.crate);
     straps.position.copy(sim.crate);
@@ -1776,7 +1949,7 @@ function paintWork() {
     bladeTrail.scale.x = Math.max(bladeTrail.scale.x, u * 2.55);
     bladeTrail.position.x = 0.26 + bladeTrail.scale.x / 2;
     root.position.x = -2 + u * 2.55;
-    rig.wheels.forEach((w) => (w.rotation.z = -u * 7.5));
+    roll(rig, u * 2.55);
   } else if (index === 4) {
     pondFloor.scale.x = 2.15 * sim.progress;
     garden.forEach(({ plant }, j) =>
@@ -1831,24 +2004,24 @@ function paintWork() {
     passenger.position.y = 0.1 + Math.abs(Math.sin(settle * 6)) * 0.48;
     passenger.rotation.y = Math.sin(settle * 6) * 0.55;
   } else passenger.rotation.y = 0;
-  const distance =
-    Math.max(1, (receiver.visible ? 1.6 : 1.24) / camera.aspect) *
-    (index === 2 || sim.crate ? 1.42 : 1);
-  camera.position.set(3.6, 5.8, 13).multiplyScalar(distance);
-  camera.lookAt(
-    receiver.visible ? 0.8 : 0,
-    index === 2 || sim.crate ? 2.62 : 1.68,
-    0,
+  const overhead = index === 2 || sim.crate;
+  // Leave room for both rows of controls on small phones.
+  const room =
+    mode === "home"
+      ? Math.max(camera.aspect <= 1 ? 1.48 : 1.14, 0.72 + 210 / innerHeight)
+      : 1;
+  const distance = Math.max(
+    room * (overhead ? 1.42 : 1),
+    (receiver.visible ? 1.36 : 1.14) / camera.aspect,
   );
+  scene.fog.density = Math.min(0.013, 0.016 / distance);
+  const focus = mode === "home" ? (index < 2 ? 1.85 : 1.26) : 1.68;
+  camera.position.set(3.6, 5.8, 13).multiplyScalar(distance);
+  camera.lookAt(receiver.visible ? 1.4 : 0, overhead ? 2.62 : focus, 0);
   fill.style.width = 100 * clamp(sim.progress) + "%";
 }
 function paintDrive() {
-  if (engine)
-    engine.node.frequency.setTargetAtTime(
-      55 + Math.abs(car.speed) * 13,
-      ctx.currentTime,
-      0.035,
-    );
+  rev(car.speed);
   const x = car.x - 11;
   sun.position.x = x + 6;
   sun.target.position.x = x;
@@ -1866,22 +2039,22 @@ function paintDrive() {
       if (paw) paw.rotation.z = 0.63 + 0.54 * Math.sin(x * 2);
     }
   rig.root.rotation.y = -car.heading;
-  rig.wheels.forEach(
-    (w) => (w.rotation.z = -car.x / (index === 1 || index === 4 ? 0.59 : 0.34)),
-  );
+  roll(rig, car.x);
   const scale = Math.max(1, 1.25 / camera.aspect);
   camera.position.set(x + 5 * scale, 6 * scale, 14 * scale + car.z * 0.38);
   camera.lookAt(x + 1.6, 1.42, car.z * 0.38);
   fill.style.width = (100 * car.x) / 22 + "%";
 }
+function dumpedPile() {
+  return sim.bodies.map((b) => [
+    4.65 + b.position.x,
+    b.position.y,
+    T.MathUtils.clamp(b.position.z, -1.28, 1.28),
+  ]);
+}
 function complete() {
-  if (index === 1 && stage.pile !== null) {
-    options.piles[stage.pile] = sim.bodies.map((b) => [
-      4.65 + b.position.x,
-      b.position.y,
-      T.MathUtils.clamp(b.position.z, -1.28, 1.28),
-    ]);
-  }
+  if (index === 1 && stage.pile !== null)
+    options.piles[stage.pile] = dumpedPile();
   const previous = stage;
   const story = previous.story;
   const count = outing === null ? options.step - story * 3 + 1 : outing + 1;
@@ -1919,7 +2092,7 @@ function complete() {
   }
 }
 function loop(now) {
-  if (reset.open || document.hidden) return;
+  if (reset.open || document.hidden || (mode === "home" && paused)) return;
   const dt = Math.min(0.12, Math.max(0, (now - last) / 1000));
   last = now;
   accumulator += dt;
@@ -1947,7 +2120,16 @@ function loop(now) {
     if (car.x >= 21.98) return work();
   } else {
     paintWork();
-    if (
+    if (mode === "home") {
+      if (assist && !settle && ctx.state === "running") {
+        startEngine();
+        rev(1.2 + 2.4 * Math.sin(Math.PI * sim.position));
+      } else if (settle) stopEngine();
+      if (settle > 1.65) {
+        const next = tour ? (demo + 1) % demonstrations.length : demo;
+        return machines(next, assist);
+      }
+    } else if (
       settle >
       (index === 2 && stage.story === 8 ? 1.9 : crossing.visible ? 1.2 : 0.65)
     )
@@ -1957,6 +2139,7 @@ function loop(now) {
   frame = requestAnimationFrame(loop);
 }
 function pointerDown(e) {
+  if (mode === "rally") return;
   if (!e.isPrimary || reset.open || win.open) return;
   audio();
   if (mode === "sandbox") {
@@ -1986,7 +2169,17 @@ function pointerDown(e) {
     return;
   dismissHint();
   e.currentTarget.setPointerCapture(e.pointerId);
+  if (mode === "home") {
+    control = sim.position;
+    tour = false;
+    $("tour").ariaPressed = "false";
+    if (paused) {
+      paused = false;
+      resume();
+    }
+  }
   assist = false;
+  if (mode === "home") showPlayback();
   drag = { x: e.clientX, y: e.clientY, origin: control, moved: false };
 }
 function pointerMove(e) {
@@ -2010,9 +2203,10 @@ function pointerMove(e) {
   }
 }
 canvas.onkeydown = (e) => {
-  if (mode !== "drive" && mode !== "work") return;
+  if (!["drive", "work", "home"].includes(mode)) return;
   if (e.key !== "Enter" && e.key !== " ") return;
   e.preventDefault();
+  if (mode === "home") return $("playback").click();
   dismissHint();
   audio();
   assist = true;
@@ -2022,18 +2216,19 @@ canvas.onkeydown = (e) => {
 canvas.onpointerdown = pointerDown;
 canvas.onpointermove = pointerMove;
 canvas.onpointerup = (e) => {
-  if (!e.isPrimary) return;
+  if (!e.isPrimary || mode === "rally") return;
   if (drag && !drag.moved) {
     assist = true;
+    if (mode === "home") showPlayback();
     speakJob();
   }
   release();
 };
 canvas.onpointercancel = canvas.onlostpointercapture = (e) => {
-  if (e.isPrimary) release();
+  if (e.isPrimary && mode !== "rally") release();
 };
 $("back").onclick = () => {
-  if (mode === "sandbox") return landing();
+  if (mode === "sandbox") return sandboxBack();
   audio();
   explore();
   promptStory();
@@ -2043,7 +2238,8 @@ function resume() {
   audio();
   last = performance.now();
   cancelAnimationFrame(frame);
-  if (mode === "drive" || mode === "work") frame = requestAnimationFrame(loop);
+  if (["drive", "work", "home"].includes(mode))
+    frame = requestAnimationFrame(loop);
   else if (mode === "finish") dance(last);
   else if (mode === "landing") paintLanding();
   else if (mode === "sandbox") frame = requestAnimationFrame(freeFrame);
@@ -2485,6 +2681,10 @@ function landing() {
 bedSand.visible = false;
 liftRam.visible = false;
 const receiver = rigs[1].root.clone();
+const receivingWheels = receiver.getObjectsByProperty("name", "wheel");
+const receivedSand = receiver.getObjectByName("sand");
+const scoopSand = put(rigs[0].scoop, bedSand.clone(), -0.58, -0.62, 0);
+scoopSand.scale.set(0.42, 1, 0.5);
 receiver.children[rigs[1].root.children.indexOf(routeCargo)].visible = false;
 receiver.position.set(4.75, 0, -0.44);
 receiver.scale.setScalar(0.58);
@@ -2701,12 +2901,15 @@ for (const [i, name] of [
   };
   $("tools").append(b);
 }
-$("free").onclick = () => {
+let sandboxBack;
+function sandbox(back) {
+  sandboxBack = back;
   audio();
   switchMode("sandbox");
   frame = 0;
   resize();
-};
+}
+$("free").onclick = () => sandbox(landing);
 function promptStory() {
   if (stage.job < 5) say(46 + stage.job);
 }
@@ -2749,12 +2952,48 @@ function resize() {
     freeFrame(performance.now());
   }
   if (mode === "explore") renderer.render(scene, mapCamera);
+  if (mode === "home" && paused) {
+    paintWork();
+    renderer.render(scene, camera);
+  }
   if (mode === "landing") paintLanding();
   if (mode === "finish" && reduced.matches) dance(0);
 }
-window.onresize = resize;
+let game;
+$("race").onclick = () => {
+  game ??= rally({
+    renderer,
+    group,
+    mesh,
+    box,
+    oval,
+    cyl,
+    batch,
+    material,
+    grain,
+    reflections,
+    audio,
+    tone,
+    startEngine,
+    stopEngine,
+    rev,
+    burst,
+    confetti,
+    reduced,
+    friends: [bunny, dino, elephant],
+    enter: switchMode,
+    home: machines,
+    options,
+    save,
+  });
+  game.race();
+};
+window.onresize = () => {
+  resize();
+  if (mode === "rally") game.resize();
+};
 resize();
-landing();
+machines();
 audio();
 document.onvisibilitychange = () => {
   if (document.hidden) {

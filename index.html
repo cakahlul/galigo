@@ -1,21 +1,31 @@
 <!doctype html>
-<html lang="id">
+<html lang="id" translate="no">
   <meta charset="utf-8" />
   <link rel="canonical" href="https://galigo-gg.vercel.app/" />
   <meta property="og:url" content="https://galigo-gg.vercel.app/" />
-  <meta property="og:title" content="GaliGo! — Gali. Angkat. Bangun!" />
+  <title>GaliGo! • Dunia Alat Berat</title>
+  <meta name="theme-color" content="#10294a" />
+  <meta
+    name="description"
+    content="Gali, angkat, bangun! Mainkan lima alat berat bersama Gogo dalam sembilan cerita seru."
+  />
+  <meta property="og:title" content="GaliGo! • Dunia Alat Berat" />
+  <meta property="og:image" content="https://galigo-gg.vercel.app/galigo.jpg" />
+  <meta
+    property="og:image:alt"
+    content="Ekskavator GaliGo mengangkat pasir ke bak truk jungkit."
+  />
+  <meta name="twitter:card" content="summary_large_image" />
   <meta
     property="og:description"
-    content="Bantu Gogo membangun rumah dengan lima alat berat dalam sembilan cerita interaktif."
+    content="Lihat ekskavator menggali, truk mengangkut pasir, dan derek membangun jembatan."
   />
   <meta
     name="viewport"
     content="width=device-width, initial-scale=1, viewport-fit=cover"
   />
-  <link rel="icon" href="/gogo.svg" /><link
-    rel="apple-touch-icon"
-    href="/icon.png"
-  /><title>GaliGo! • Dunia Konstruksi</title>
+  <link rel="icon" href="/gogo.svg" />
+  <link rel="apple-touch-icon" href="/icon.png" />
   <style>
     * {
       box-sizing: border-box;
@@ -33,7 +43,6 @@
     canvas {
       display: block;
     }
-    h1,
     output {
       position: absolute;
       pointer-events: none;
@@ -47,9 +56,6 @@
       font-size: clamp(38px, 7vmin, 84px);
       top: 3%;
       left: 3%;
-    }
-    span {
-      color: #ffce24;
     }
     aside,
     footer,
@@ -176,17 +182,32 @@
       left: 2.5%;
     }
     h1 {
-      position: static;
+      margin: 0;
+      color: #fffbed;
       font-size: min(7.6vmin, 8.6vw);
+      line-height: 1;
+      letter-spacing: 0.012em;
       transform: rotate(-5deg) skew(-7deg);
-      filter: drop-shadow(0 3px 0 #fff);
+      -webkit-text-stroke: 0.16em #10294a;
+      paint-order: stroke fill;
+      text-shadow: 0 0.085em #10294a;
+      filter: drop-shadow(0 0.065em white);
+    }
+    h1 span {
+      color: #ffcf21;
+    }
+    h1 b {
+      display: inline-block;
+      font-weight: inherit;
+      color: #ff7741;
+      transform: rotate(9deg) translateY(-0.04em);
     }
     #horn {
       background: none;
       border: 0;
       box-shadow: none;
       width: clamp(44px, 10vmin, 110px);
-      transform: rotate(-10deg);
+      transform: rotate(-5deg);
       filter: drop-shadow(0 3px 0 white);
     }
     #stars {
@@ -256,7 +277,7 @@
     }
     .explore #back,
     .explore #guide,
-    body:not(.explore) nav,
+    body:not(.explore):not(.home) nav,
     .finish footer,
     .finish #back,
     .finish #reset {
@@ -646,7 +667,49 @@
       }
     }
   </style>
-  <body class="landing">
+  <link rel="stylesheet" href="/rally.css" />
+  <body class="home">
+    <section id="home" aria-label="Pilihan permainan">
+      <button id="city"><img src="/house.svg" alt="" />Kota Gogo</button>
+      <button id="sandpit">
+        <svg class="control" viewBox="0 0 40 40">
+          <use href="/controls.svg#menu" /></svg
+        >Main bebas
+      </button>
+      <button id="race">
+        <svg class="control" viewBox="0 0 40 40">
+          <use href="/controls.svg#flag" /></svg
+        >Balap <small id="record"></small>
+      </button>
+    </section>
+    <button id="homeTown" aria-label="Menu utama">‹</button>
+    <section id="hud" aria-label="Rali Bintang">
+      <div class="score">
+        <img src="/star.svg" alt="Bintang" /><strong id="points">0</strong
+        ><small id="total"></small>
+      </div>
+      <progress id="distance" value="0" aria-label="Jarak"></progress>
+      <button id="pause" aria-label="Jeda">Ⅱ</button>
+      <div id="feedback" role="status"></div>
+      <div id="steering">
+        <button id="left" aria-label="Kiri">❮</button>
+        <button id="right" aria-label="Kanan">❯</button>
+      </div>
+      <button id="jump" aria-label="Lompat">
+        <svg viewBox="0 0 40 40"><use href="/controls.svg#arrow" /></svg>Lompat
+      </button>
+    </section>
+    <dialog id="pit" aria-labelledby="pitTitle">
+      <h2 id="pitTitle"></h2>
+      <p id="result"></p>
+      <p id="best"></p>
+      <button id="goOn">Lanjutkan</button>
+      <div>
+        <button id="exitRace" class="secondary">Menu utama</button
+        ><button id="again">Main lagi</button>
+      </div>
+    </dialog>
+
     <main>
       <div id="choices">
         <button id="continue">
@@ -686,7 +749,7 @@
       <button id="horn" aria-label="Klakson Gogo">
         <img src="/gogo.svg" alt="" />
       </button>
-      <h1>Gali<span>Go!</span></h1>
+      <h1>Gali<span>Go</span><b>!</b></h1>
     </header>
     <div id="stars" role="img"></div>
     <div id="tools" aria-label="Alat bermain"></div>
@@ -717,7 +780,11 @@
       <img class="control" src="/house.svg" alt="" />
     </button>
     <footer>
-      <nav aria-label="Urutan kendaraan"></nav>
+      <button id="playback" aria-label="Jeda">Ⅱ</button>
+      <nav aria-label="Pilih alat berat"></nav>
+      <button id="tour" aria-label="Putar semua alat berat" aria-pressed="true">
+        Semua
+      </button>
       <div id="guide">
         <div>
           <b
